@@ -68,6 +68,7 @@ impl AzureSearch {
         Ok(docs.iter().map(|doc| {
             let field = |name: &Option<String>| name.as_ref().and_then(|n| doc.get(n)).and_then(Value::as_str).map(str::to_owned);
             SearchHit {
+                endpoint_id: index.name.clone(),
                 index_name: index.name.clone(),
                 chunk_id: doc.get(&index.fields.id).and_then(Value::as_str).unwrap_or_default().to_string(),
                 content: doc.get(&index.fields.text).and_then(Value::as_str).unwrap_or_default().to_string(),
@@ -78,6 +79,9 @@ impl AzureSearch {
                 azure_score: doc.get("@search.score").and_then(Value::as_f64),
                 cross_index_rrf_score: 0.0,
                 cohere_score: None,
+                source_rank: 0,
+                endpoint_priority: index.priority,
+                source_references: Vec::new(),
                 raw: doc.clone(),
             }
         }).collect())
