@@ -29,7 +29,7 @@ For the initial Designcenter vertical slice, request up to 20 candidates from ea
 
 The selector operates on endpoints selected by the routing plan and which returned valid results. It is not a rigid quota system:
 
-- A source is eligible only if it was selected for this query, completed successfully and returned valid chunks.
+- A source is eligible only if it was selected for this query, completed successfully and returned valid normalized chunks.
 - If configured, an endpoint-specific native quality threshold may exclude weak results. Such thresholds are interpreted only within that endpoint's own score scale.
 - When the final context has enough slots, make a first-pass coverage selection of the best eligible candidate from each source, ordered by configured source priority and then source-local rank.
 - If eligible sources outnumber available slots, use configured source priority and source-local rank to decide which sources receive the limited slots; report the coverage shortfall.
