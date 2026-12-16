@@ -4,16 +4,8 @@ use std::{collections::HashSet, fs, path::Path};
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct Catalog {
-    pub azure_search: AzureSearchSettings,
     pub defaults: RetrievalDefaults,
     pub indexes: Vec<IndexConfig>,
-}
-#[derive(Debug, Clone, Deserialize)]
-pub struct AzureSearchSettings {
-    pub endpoint_env: String,
-    pub api_key_env: String,
-    pub api_version: String,
-    pub timeout_seconds: u64,
 }
 #[derive(Debug, Clone, Deserialize)]
 pub struct RetrievalDefaults {
