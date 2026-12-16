@@ -9,10 +9,12 @@ MultiCubeRAG accepts one normalized public query and translates it into a distin
 | query | User's natural-language question |
 | product | Primary product/domain |
 | version | Release/version requested; never silently substitute |
-| top_k | Final requested number of chunks |
+| top_k | Final requested number of chunks in the assembled context |
 | language | Requested language/locale |
 | filters | Structured metadata constraints |
 | include_additional_sources | Whether configured secondary endpoints participate |
+
+The endpoint candidate limit is separate from public `top_k`. For example, a final `top_k: 8` can fan out to six endpoints with `candidates_per_endpoint: 20`, producing up to 120 candidates for fusion and selection.
 
 ## Per-endpoint payload mapping
 
@@ -22,16 +24,35 @@ The endpoint registry should support HTTP method and path, authentication mode a
 
 Mappings must be validated. Do not use eval or execute arbitrary expressions from YAML.
 
-## Results and fusion
+## Normalized chunk envelope
 
-Each endpoint returns already-retrieved chunks. The orchestrator preserves endpoint-native scores and reranker metadata. Cross-endpoint fusion uses rank positions by default; raw relevance scores from different RAG services are not directly comparable.
+Every returned chunk must preserve:
 
-Deduplication should use stable source document/chunk identity when available. URL-based deduplication is only a fallback and must not merge distinct chunks from the same page.
+- Full original text exactly as returned by the endpoint.
+- Stable chunk ID and document ID, when supplied.
+- Endpoint ID and source index/collection.
+- Product and release/version.
+- Title, URL, breadcrumb and language.
+- Structured metadata and access/classification labels.
+- One-based source-local rank.
+- Native retrieval score and Cohere rerank score/name, if supplied.
+- Request/correlation ID and retrieval timestamp.
+
+Keep the endpoint-native payload or a policy-approved subset for audit/debugging. Any downstream excerpt used to fit a token budget is a separate derived field with its own offsets/length; it must never overwrite the original text.
+
+## Results, deduplication and fusion
+
+Each endpoint returns already-retrieved and, where configured, already-Cohere-reranked chunks. MultiCubeRAG does not rerank the merged pool with Cohere.
+
+Deduplicate by stable source/document/chunk identity. Cross-endpoint results may be merged only when identity proves they represent the same underlying chunk. Preserve all endpoint/source references, source-local ranks and native scores on the merged evidence item. URL alone is not a safe chunk key; do not merge distinct chunks merely because they come from the same page.
+
+Use RRF over source-local rank positions for cross-endpoint fusion. Preserve native scores for diagnostics and source-local quality gates, but do not compare them across endpoints. See [evidence fusion and context selection](evidence-fusion-and-context-selection.md).
 
 ## Product routing examples
 
-- Designcenter → Designcenter primary + Simcenter + NX + KB + SXA training.
+- Designcenter → Designcenter primary + Simcenter + NX + Polarion + KB + SXA training.
 - Teamcenter 2612 → Teamcenter 2612 primary + applicable 2612 patch/custom endpoint(s).
+- Teamcenter 2606 → Teamcenter 2606 primary + applicable 2606 patch/custom endpoint(s).
 - Teamcenter 2512 → Teamcenter 2512 primary + applicable 2512 patch/custom endpoint(s).
 
 These are registry entries, not product-specific if/else branches. Add products, releases, patch collections and training sources through configuration.
