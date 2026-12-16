@@ -46,6 +46,7 @@ pub struct SourceReference {
     pub reranker_score: Option<f64>,
     pub reranker_name: Option<String>,
     pub endpoint_priority: i32,
+    pub raw: Value,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
