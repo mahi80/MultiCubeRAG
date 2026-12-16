@@ -20,8 +20,9 @@ fn as_source_reference(hit: &SearchHit, endpoint_id: &str, rank: usize) -> Sourc
         product: hit.product.clone(),
         release: hit.release.clone(),
         source_rank: rank,
-        azure_score: hit.azure_score,
-        cohere_score: hit.cohere_score,
+        retrieval_score: hit.retrieval_score,
+        reranker_score: hit.reranker_score,
+        reranker_name: hit.reranker_name.clone(),
         endpoint_priority: hit.endpoint_priority,
     }
 }
@@ -73,8 +74,9 @@ pub fn fuse_ranked_lists(lists: Vec<Vec<SearchHit>>, rrf_k: usize) -> Vec<Search
                         existing.endpoint_id = primary.endpoint_id.clone();
                         existing.endpoint_priority = primary.endpoint_priority;
                         existing.source_rank = primary.source_rank;
-                        existing.azure_score = primary.azure_score;
-                        existing.cohere_score = primary.cohere_score;
+                        existing.retrieval_score = primary.retrieval_score;
+                        existing.reranker_score = primary.reranker_score;
+                        existing.reranker_name = primary.reranker_name.clone();
                     }
                 }
                 None => {
@@ -176,9 +178,10 @@ mod tests {
             url: Some("https://example.test/same-page".into()),
             product: None,
             release: None,
-            azure_score: Some(0.1),
+            retrieval_score: Some(0.1),
             cross_index_rrf_score: 0.0,
-            cohere_score: Some(0.99),
+            reranker_score: Some(0.99),
+            reranker_name: Some("endpoint-cohere".into()),
             source_rank: rank,
             endpoint_priority: priority,
             source_references: Vec::new(),
@@ -225,8 +228,8 @@ mod tests {
     fn native_scores_are_not_used_for_cross_endpoint_ordering() {
         let mut a = hit("endpoint-a", "index-a", 1, 1, 0);
         let mut b = hit("endpoint-b", "index-b", 1, 2, 1);
-        a.cohere_score = Some(0.01);
-        b.cohere_score = Some(0.99);
+        a.reranker_score = Some(0.01);
+        b.reranker_score = Some(0.99);
         let fused = fuse_ranked_lists(vec![vec![a], vec![b]], 60);
         assert_eq!(fused[0].endpoint_id, "endpoint-a");
     }
@@ -234,6 +237,7 @@ mod tests {
     #[test]
     fn no_second_reranker_is_required_by_fusion() {
         let fused = fuse_ranked_lists(vec![vec![hit("endpoint", "index", 1, 1, 0)]], 60);
-        assert_eq!(fused[0].cohere_score, Some(0.99));
+        assert_eq!(fused[0].reranker_score, Some(0.99));
+        assert_eq!(fused[0].reranker_name.as_deref(), Some("endpoint-cohere"));
     }
 }
