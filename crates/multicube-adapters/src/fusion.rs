@@ -1,11 +1,15 @@
 use multicube_core::{SearchHit, SourceReference};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-fn stable_key(hit: &SearchHit) -> (String, String) {
+fn stable_key(hit: &SearchHit) -> (String, String, String) {
     if hit.chunk_id.is_empty() {
-        (format!("{}::{}", hit.index_name, hit.endpoint_id), format!("rank:{}", hit.source_rank))
+        (hit.endpoint_id.clone(), String::new(), format!("rank:{}", hit.source_rank))
     } else {
-        (hit.index_name.clone(), hit.chunk_id.clone())
+        (
+            hit.source_id.clone().unwrap_or_else(|| hit.index_name.clone()),
+            hit.document_id.clone().unwrap_or_default(),
+            hit.chunk_id.clone(),
+        )
     }
 }
 
@@ -13,6 +17,8 @@ fn as_source_reference(hit: &SearchHit, endpoint_id: &str, rank: usize) -> Sourc
     SourceReference {
         endpoint_id: endpoint_id.to_string(),
         index_name: hit.index_name.clone(),
+        source_id: hit.source_id.clone(),
+        document_id: hit.document_id.clone(),
         chunk_id: hit.chunk_id.clone(),
         original_content: hit.content.clone(),
         title: hit.title.clone(),
@@ -33,7 +39,7 @@ fn as_source_reference(hit: &SearchHit, endpoint_id: &str, rank: usize) -> Sourc
 /// This function deliberately does not invoke Cohere and does not compare native scores.
 /// It returns the complete deduplicated candidate pool; final Top-K selection is separate.
 pub fn fuse_ranked_lists(lists: Vec<Vec<SearchHit>>, rrf_k: usize) -> Vec<SearchHit> {
-    let mut merged: HashMap<(String, String), SearchHit> = HashMap::new();
+    let mut merged: HashMap<(String, String, String), SearchHit> = HashMap::new();
 
     for list in lists {
         for (position, mut hit) in list.into_iter().enumerate() {
@@ -71,6 +77,8 @@ pub fn fuse_ranked_lists(lists: Vec<Vec<SearchHit>>, rrf_k: usize) -> Vec<Search
                         existing.product = primary.product.clone();
                         existing.release = primary.release.clone();
                         existing.index_name = primary.index_name.clone();
+                        existing.source_id = primary.source_id.clone();
+                        existing.document_id = primary.document_id.clone();
                         existing.chunk_id = primary.chunk_id.clone();
                         existing.endpoint_id = primary.endpoint_id.clone();
                         existing.endpoint_priority = primary.endpoint_priority;
@@ -184,6 +192,8 @@ mod tests {
         SearchHit {
             endpoint_id: endpoint.into(),
             index_name: index.into(),
+            source_id: Some(index.into()),
+            document_id: None,
             chunk_id: format!("chunk-{chunk}"),
             content: format!("original {endpoint} content {chunk}"),
             title: Some(format!("title-{endpoint}")),
