@@ -29,7 +29,7 @@ Mappings must be validated. Do not use eval or execute arbitrary expressions fro
 Every returned chunk must preserve:
 
 - Full original text exactly as returned by the endpoint.
-- Stable chunk ID and document ID, when supplied.
+- Stable source ID, document ID and chunk ID when supplied; cross-endpoint deduplication requires the complete identity tuple.
 - Endpoint ID and source index/collection.
 - Product and release/version.
 - Title, URL, breadcrumb and language.
