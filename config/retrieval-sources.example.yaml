@@ -1,12 +1,46 @@
 # Example only. Replace placeholder URLs, secret env names, payload mappings and response paths.
 # No Azure indexes or source data are created by this configuration.
 defaults:
-  top_k: 8
-  candidates_per_endpoint: 30
+  final_top_k: 8
+  candidates_per_endpoint: 20
   max_parallel_endpoints: 8
   endpoint_timeout_seconds: 20
-  cross_endpoint_fusion: rrf
-  rrf_k: 60
+
+  fusion:
+    strategy: rrf
+    rrf_k: 60
+    rank_base: 1
+    compare_native_scores_across_endpoints: false
+
+  selection:
+    strategy: source_aware
+    coverage_pass: one_per_eligible_source
+    eligibility:
+      require_selected_by_query_plan: true
+      require_successful_endpoint: true
+      require_valid_chunks: true
+      endpoint_local_quality_gate: optional
+    source_priority_tiebreaker: configured_order
+    after_coverage: global_rrf_order
+    source_maximum: null
+    if_sources_exceed_final_top_k: configured_priority_then_source_rank
+    preserve_full_chunk_text: true
+    context_token_budget: 12000
+    do_not_mutate_original_chunks: true
+
+  deduplication:
+    enabled: true
+    identity_preference:
+      - source_id
+      - document_id
+      - chunk_id
+    merge_across_endpoints_only_on_stable_identity: true
+    preserve_all_source_references: true
+    url_only_deduplication: false
+
+  reranking:
+    endpoint_owned: true
+    multicuberag_cohere_enabled: false
 
 endpoints:
   designcenter:
@@ -61,6 +95,23 @@ endpoints:
       results_path: documents
       fields: {id: chunkId, text: content, title: title, url: uri, rank: rank, score: score}
 
+  polarion:
+    base_url: https://<polarion-rag-service>
+    path: /api/search
+    auth: {type: bearer_env, token_env: POLARION_RAG_TOKEN}
+    required: false
+    request:
+      method: POST
+      json:
+        query: "$request.query"
+        top_k: "$limits.candidates_per_endpoint"
+        product_version: "$request.version"
+        language: "$request.language"
+        filters: "$request.filters"
+    response:
+      results_path: results
+      fields: {id: chunk_id, text: text, title: title, url: url, rank: rank, score: score, index: index}
+
   knowledge_base:
     base_url: https://<knowledge-base-rag-service>
     path: /search
@@ -100,6 +151,7 @@ products:
     additional_endpoints:
       - {endpoint: simcenter, when: always}
       - {endpoint: nx, when: always}
+      - {endpoint: polarion, when: always}
       - {endpoint: knowledge_base, when: always}
       - {endpoint: sxa_training, when: always}
     defaults: {language: en, include_additional_sources: true}
@@ -112,10 +164,13 @@ products:
       "2612":
         primary_endpoint: teamcenter_2612
         additional_endpoints: [teamcenter_2612_patches]
+      "2606":
+        primary_endpoint: teamcenter_2606
+        additional_endpoints: [teamcenter_2606_patches]
       "2512":
         primary_endpoint: teamcenter_2512
         additional_endpoints: [teamcenter_2512_patches]
 
-# Add endpoint definitions for teamcenter_2612, teamcenter_2612_patches,
-# teamcenter_2512, teamcenter_2512_patches and the remaining real services.
+# Add endpoint definitions for the Teamcenter release and patch IDs above.
 # Every endpoint has its own independently configurable request/response mapping.
+# Optional native quality gates belong under each endpoint and use only that endpoint's score scale.
