@@ -54,6 +54,16 @@ MultiCubeRAG is the query-time intelligence layer. It does not replace document 
 
 Each independently deployed RAG endpoint owns its own Azure AI Search indexes and its existing BM25/vector retrieval, Azure RRF/semantic ranking and Cohere reranking pipeline. MultiCubeRAG sends a configured request to each selected endpoint and consumes the already-retrieved/reranked chunks. It may fan out to several endpoints for one query. GraphBuilder remains a separate governed graph construction and management system and can be configured as one retrieval source when required.
 
+## Hybrid RAG + ontology: complementary evidence
+
+MultiCubeRAG is designed to combine existing RAG endpoints with GraphBuilder's governed ontology/knowledge graph. RAG retrieves unstructured documents and procedures; graph retrieval supplies explicit, typed engineering relationships and approved facts. MultiCubeRAG plans and orchestrates both, then builds a typed, provenance-preserving evidence context.
+
+For example, an impact-analysis question can use graph paths to establish Connector → Harness → Assembly relationships, while RAG retrieves the applicable change bulletin and release-specific validation procedure. A document co-mention or vector similarity score is never treated as proof of an engineering relationship. Graph facts retain their approval state, fact/edge IDs, source provenance and revision/effectivity context; document chunks retain their original text and citations.
+
+**Do not collapse graph confidence/approval and Cohere relevance scores into one score.** Apply authorization and revision constraints first, preserve graph paths as structured evidence, fuse independent RAG endpoint lists by source-local rank/RRF, and report missing or conflicting evidence explicitly.
+
+See [Hybrid RAG and ontology architecture](docs/hybrid-rag-ontology.md) for the flow diagram, connector-change example, common evidence contract, fusion rules and implementation sequence.
+
 ## Cross-source evidence consolidation
 
 The endpoint candidate pool and final answer-context Top-K are separate limits. For example, a Designcenter query can request up to 20 already-reranked chunks from each of six configured sources (Designcenter, Simcenter, NX, Polarion, KB and SXA) before selecting the final context.
