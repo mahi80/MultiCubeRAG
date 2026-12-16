@@ -16,7 +16,7 @@ MultiCubeRAG is the query-time intelligence layer. It does not replace document 
 
 1. Reuse before rebuild. Integrate GraphBuilder through supported retrieval/API/MCP contracts. Do not duplicate its ontology builder, approval queue, audit ledger, graph writer or entity-resolution pipeline.
 2. Rust-first runtime. The MultiCubeRAG query engine is a Cargo workspace. Python is not a runtime dependency of this repository.
-3. Keep source systems authoritative. Azure AI Search remains the document/vector retrieval system. Teamcenter, NX and Capital remain authoritative for their engineering records.
+3. Keep source systems authoritative. Existing independent RAG services remain responsible for their complete retrieval pipeline: Azure AI Search BM25/vector hybrid retrieval, Azure RRF/semantic ranking and Cohere reranking where configured. MultiCubeRAG routes to those services and consumes their returned chunks; it does not reimplement their retrieval or reranking. Teamcenter, NX and Capital remain authoritative for their engineering records.
 4. No forced re-indexing. Connect to existing Azure AI Search indexes and aliases. Do not copy embeddings or re-chunk source documents just to create cubes.
 5. Evidence before synthesis. Every answer claim must be traceable to source chunks and/or approved graph facts. Missing evidence produces an explicit coverage gap.
 6. Plan dynamically. Select only relevant cubes and execute only the hops needed to answer the question.
@@ -40,8 +40,8 @@ MultiCubeRAG is the query-time intelligence layer. It does not replace document 
            Multi-hop Execution Engine
               /       |        \
              /        |         \
-    Azure AI Search  GraphBuilder  PLM source adapters
-     existing indexes governed facts  NX / Teamcenter / Capital
+    Independent RAG endpoints   GraphBuilder   PLM source adapters
+ (Azure+RRF+Cohere)       governed facts  NX / Teamcenter / Capital
              \        |         /
               \       |        /
                Evidence Fusion
@@ -52,7 +52,7 @@ MultiCubeRAG is the query-time intelligence layer. It does not replace document 
                      |
           Calling assistant / LLM
 
-GraphBuilder remains the governed graph construction and management system. MultiCubeRAG consumes approved facts and graph paths from it, alongside relevant chunks from existing Azure AI Search indexes.
+Each independently deployed RAG endpoint owns its own Azure AI Search indexes and its existing BM25/vector retrieval, Azure RRF/semantic ranking and Cohere reranking pipeline. MultiCubeRAG sends a configured request to each selected endpoint and consumes the already-retrieved/reranked chunks. It may fan out to several endpoints for one query. GraphBuilder remains a separate governed graph construction and management system and can be configured as one retrieval source when required.
 
 ## Proposed workspace layout
 
@@ -147,7 +147,7 @@ A single physical source may serve more than one logical cube. The registry maps
 4. Build a bounded, explainable multi-hop plan.
 5. Validate every hop against cube capability, policy and execution budget.
 6. Execute retrieval in parallel where dependencies allow; execute dependent hops sequentially.
-7. Retrieve Azure AI Search chunks and GraphBuilder approved facts/relationships without duplicating source data.
+7. Fan out to the selected independent RAG endpoints using endpoint-specific payload mappings (product, version, top_k, language, metadata filters and endpoint-specific fields). Each endpoint executes its existing complete retrieval/reranking pipeline and returns chunks; MultiCubeRAG does not call Azure Search or Cohere directly in this flow.
 8. Normalize, deduplicate and rank evidence while preserving source identifiers and permissions.
 9. Check coverage, conflicts, revision applicability and provenance.
 10. Return structured evidence/context to the calling LLM or assistant. The caller generates the natural-language response with citations.
@@ -172,7 +172,7 @@ The result is an evidence-backed impact assessment, not an automatic engineering
 - Serde for typed contracts; thiserror for errors; tracing for observability.
 - reqwest for REST integrations; adapter traits isolate provider-specific APIs.
 - Axum for the service API.
-- Azure AI Search REST API for existing indexes and aliases.
+- HTTP adapters for independent existing RAG endpoints; endpoint-specific request/response mappings. Azure AI Search and Cohere remain behind those endpoints.
 - GraphBuilder API / read-only MCP contract for governed graph retrieval.
 - Azure OpenAI through a provider adapter for query decomposition and optional synthesis.
 - OpenTelemetry-compatible traces and structured logs.
@@ -184,6 +184,6 @@ No GPU or model training is required for the retrieval/orchestration path. Candl
 
 - GraphBuilder: existing implementation; see its README and feature documentation for capabilities and explicitly documented limitations.
 - MultiCubeRAG: repository bootstrap and architecture specification.
-- Not yet implemented here: Rust crates, live Azure Search adapter, GraphBuilder adapter, PLM connectors, production API and benchmark results.
+- Not yet implemented here: Rust crates, configurable multi-endpoint RAG fan-out adapter, production API and benchmark results.
 
 See [Implementation plan](docs/implementation-plan.md) for staged delivery.
