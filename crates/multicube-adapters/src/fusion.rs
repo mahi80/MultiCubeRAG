@@ -24,6 +24,7 @@ fn as_source_reference(hit: &SearchHit, endpoint_id: &str, rank: usize) -> Sourc
         reranker_score: hit.reranker_score,
         reranker_name: hit.reranker_name.clone(),
         endpoint_priority: hit.endpoint_priority,
+        raw: hit.raw.clone(),
     }
 }
 
@@ -161,6 +162,17 @@ pub fn select_source_aware(fused: &[SearchHit], final_top_k: usize) -> Vec<Searc
         }
     }
     selected
+}
+
+/// Convenience entry point for the complete consolidation path: fuse the entire candidate
+/// pool first, then apply the final context Top-K selection.
+pub fn consolidate_ranked_lists(
+    lists: Vec<Vec<SearchHit>>,
+    rrf_k: usize,
+    final_top_k: usize,
+) -> Vec<SearchHit> {
+    let fused = fuse_ranked_lists(lists, rrf_k);
+    select_source_aware(&fused, final_top_k)
 }
 
 #[cfg(test)]
