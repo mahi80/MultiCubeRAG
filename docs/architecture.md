@@ -140,6 +140,8 @@ A single user query may fan out to multiple independent RAG services. Product ro
 
 Each selected endpoint receives its own configured payload mapping. Common inputs include query, product, release/version, top_k, language and additional metadata filters, but endpoint-specific field names and response shapes may differ. The normalized output preserves chunk text, URL, product/version, language, metadata, source identity, rank, retrieval score and Cohere reranker score/name where supplied.
 
-MultiCubeRAG performs bounded parallel fan-out, response normalization, cross-endpoint deduplication and optional rank-based fusion. It must not assume raw scores from independent rerankers are comparable. The default cross-endpoint fusion is RRF over endpoint ranks; no second Cohere reranking pass is implied.
+MultiCubeRAG performs bounded parallel fan-out, response normalization, provenance-preserving deduplication and rank-based fusion. It must not assume raw scores from independent rerankers are comparable. The default cross-endpoint fusion is RRF over endpoint-local ranks; no second Cohere reranking pass is performed.
+
+The candidate pool and final context Top-K are separate limits. Keep every returned candidate until fusion and selection are complete. The source-aware selector gives each eligible endpoint one first-pass opportunity when context slots permit, then fills remaining slots by global RRF order. Eligibility is based on query-plan selection, successful retrieval, valid chunks and an optional endpoint-local quality gate. This is not a rigid per-source quota. See [evidence fusion and context selection](evidence-fusion-and-context-selection.md).
 
 See [retrieval routing](retrieval-routing.md), [endpoint payload contract](endpoint-payload-contract.md) and [example registry](../config/retrieval-sources.example.yaml).
