@@ -16,11 +16,11 @@ MultiCubeRAG is the query-time intelligence layer. It does not replace document 
 
 1. Reuse before rebuild. Integrate GraphBuilder through supported retrieval/API/MCP contracts. Do not duplicate its ontology builder, approval queue, audit ledger, graph writer or entity-resolution pipeline.
 2. Rust-first runtime. The MultiCubeRAG query engine is a Cargo workspace. Python is not a runtime dependency of this repository.
-3. Keep source systems authoritative. Existing independent RAG services remain responsible for their complete retrieval pipeline: Azure AI Search BM25/vector hybrid retrieval, Azure RRF/semantic ranking and Cohere reranking where configured. MultiCubeRAG routes to those services and consumes their returned chunks; it does not reimplement their retrieval or reranking. Teamcenter, NX and Capital remain authoritative for their engineering records.
+3. Keep source systems authoritative. Existing independent RAG services remain responsible for their complete retrieval pipeline: Azure AI Search BM25/vector hybrid retrieval, Azure RRF/semantic ranking and Cohere reranking where configured. MultiCubeRAG routes to those services and consumes their returned chunks; it does not reimplement their retrieval or reranking.
 4. No forced re-indexing. Connect to existing Azure AI Search indexes and aliases. Do not copy embeddings or re-chunk source documents just to create cubes.
 5. Evidence before synthesis. Every answer claim must be traceable to source chunks and/or approved graph facts. Missing evidence produces an explicit coverage gap.
 6. Plan dynamically. Select only relevant cubes and execute only the hops needed to answer the question.
-7. Security at every hop. Carry tenant, user, role, product, version, configuration and classification filters through every adapter. Never broaden access during graph traversal.
+7. Security at every hop. Carry tenant, user, role, customer, product, version, configuration and classification filters through every adapter. Never broaden access during graph traversal.
 8. Read-only by default. Retrieval may explain change impact; it must not mutate PLM records or trigger engineering workflows.
 9. Provider-neutral interfaces. Azure OpenAI is a supported provider, not a hard-coded dependency of core planning.
 10. Measure against baseline RAG. No quality improvement is assumed until evaluated on representative questions.
@@ -42,8 +42,8 @@ MultiCubeRAG is the query-time intelligence layer. It does not replace document 
              /        |         \
     Independent RAG endpoints   GraphBuilder   PLM source adapters
  (Azure+RRF+Cohere)       governed facts  NX / Teamcenter / Capital
-             \        |         /
-              \       |        /
+             \\        |         /
+              \\       |        /
                Evidence Fusion
                      |
          Coverage + Provenance Check
@@ -53,6 +53,14 @@ MultiCubeRAG is the query-time intelligence layer. It does not replace document 
           Calling assistant / LLM
 
 Each independently deployed RAG endpoint owns its own Azure AI Search indexes and its existing BM25/vector retrieval, Azure RRF/semantic ranking and Cohere reranking pipeline. MultiCubeRAG sends a configured request to each selected endpoint and consumes the already-retrieved/reranked chunks. It may fan out to several endpoints for one query. GraphBuilder remains a separate governed graph construction and management system and can be configured as one retrieval source when required.
+
+## Cross-source evidence consolidation
+
+The endpoint candidate pool and final answer-context Top-K are separate limits. For example, a Designcenter query can request up to 20 already-reranked chunks from each of six configured sources (Designcenter, Simcenter, NX, Polarion, KB and SXA) before selecting the final context.
+
+MultiCubeRAG preserves the full text and provenance of every returned candidate, deduplicates only on stable chunk identity, and uses rank-based RRF rather than comparing raw Cohere scores across endpoints. A source-aware first selection pass gives each eligible source a chance to contribute when the final context has enough slots; remaining slots are filled by fused rank. This is not a rigid quota, and MultiCubeRAG does not run Cohere a second time.
+
+See [evidence fusion and context selection](docs/evidence-fusion-and-context-selection.md) and [retrieval routing](docs/retrieval-routing.md).
 
 ## Proposed workspace layout
 
