@@ -62,6 +62,14 @@ MultiCubeRAG preserves the full text and provenance of every returned candidate,
 
 See [evidence fusion and context selection](docs/evidence-fusion-and-context-selection.md) and [retrieval routing](docs/retrieval-routing.md).
 
+## Cross-source evidence consolidation
+
+The endpoint candidate pool and final answer-context Top-K are separate limits. For example, a Designcenter query can request up to 20 already-reranked chunks from each of six configured sources (Designcenter, Simcenter, NX, Polarion, KB and SXA) before selecting the final context.
+
+MultiCubeRAG preserves the full text and provenance of every returned candidate, deduplicates only on stable chunk identity, and uses rank-based RRF rather than comparing raw Cohere scores across endpoints. A source-aware first selection pass gives each eligible source a chance to contribute when the final context has enough slots; remaining slots are filled by fused rank. This is not a rigid quota, and MultiCubeRAG does not run Cohere a second time.
+
+See [evidence fusion and context selection](docs/evidence-fusion-and-context-selection.md) and [retrieval routing](docs/retrieval-routing.md).
+
 ## Proposed workspace layout
 
     MultiCubeRAG/
