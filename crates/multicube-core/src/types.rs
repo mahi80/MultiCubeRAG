@@ -29,8 +29,29 @@ pub struct SelectedIndex {
     pub reason: String,
 }
 
+/// One original endpoint contribution to a consolidated evidence item.
+/// Original text and native scores are retained exactly for provenance and diagnostics.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SourceReference {
+    pub endpoint_id: String,
+    pub index_name: String,
+    pub chunk_id: String,
+    pub original_content: String,
+    pub title: Option<String>,
+    pub url: Option<String>,
+    pub product: Option<String>,
+    pub release: Option<String>,
+    pub source_rank: usize,
+    pub azure_score: Option<f64>,
+    pub cohere_score: Option<f64>,
+    pub endpoint_priority: i32,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SearchHit {
+    /// Stable ID of the independent RAG endpoint that returned this hit.
+    #[serde(default)]
+    pub endpoint_id: String,
     pub index_name: String,
     pub chunk_id: String,
     pub content: String,
@@ -41,6 +62,15 @@ pub struct SearchHit {
     pub azure_score: Option<f64>,
     pub cross_index_rrf_score: f64,
     pub cohere_score: Option<f64>,
+    /// One-based position in the endpoint's already-ranked response.
+    #[serde(default)]
+    pub source_rank: usize,
+    /// Priority is used only for deterministic source-coverage tie-breaking.
+    #[serde(default)]
+    pub endpoint_priority: i32,
+    /// All original endpoint contributions when identical stable evidence is merged.
+    #[serde(default)]
+    pub source_references: Vec<SourceReference>,
     pub raw: Value,
 }
 
