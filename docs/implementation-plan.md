@@ -8,6 +8,7 @@ This plan separates the repository bootstrap from actual implementation. A folde
 - [x] Define target workspace and Siemens logical cubes.
 - [x] Document GraphBuilder and Azure AI Search integration boundaries.
 - [ ] Add Cargo workspace and CI baseline.
+- [x] Define independent RAG endpoint registry, per-product fan-out profiles and endpoint-specific payload/response mappings.
 
 ## Stage 1 — Domain contracts and cube registry
 - [ ] Create typed IDs, QueryRequest, SecurityContext, CubeDefinition, RetrievalHop, EvidenceItem, Provenance and QueryResult.
@@ -17,15 +18,18 @@ This plan separates the repository bootstrap from actual implementation. A folde
 
 Exit criteria: configuration loads deterministically; invalid or unsafe cube definitions fail closed.
 
-## Stage 2 — Adapter contracts and first read-only integrations
-- [ ] Define async Retriever and GraphEvidenceProvider traits.
-- [ ] Implement Azure AI Search REST adapter for existing indexes/aliases.
-- [ ] Support hybrid retrieval, filters, paging, timeout and bounded retry.
-- [ ] Implement GraphBuilder adapter against its documented API or read-only MCP contract.
-- [ ] Preserve source chunk IDs, fact IDs, quote, URL, revision and provenance.
-- [ ] Add adapter contract tests and authorization-filter tests.
+## Stage 2 — Independent RAG endpoint adapters
+- [ ] Define an async RAG endpoint adapter contract.
+- [ ] Load endpoint definitions and product/release routing profiles from YAML.
+- [ ] Support independent endpoint URLs, authentication references, timeouts and retry policies.
+- [ ] Build endpoint-specific request payloads from normalized query/product/version/top_k/language/metadata fields.
+- [ ] Normalize endpoint-specific response shapes into a common chunk envelope.
+- [ ] Fan out to selected endpoints concurrently with required/optional source semantics.
+- [ ] Preserve each endpoint's index, chunk IDs, source URL, product/release, language, metadata, rank, retrieval score and Cohere rerank metadata.
+- [ ] Add bounded cross-endpoint deduplication and rank-based RRF; do not compare raw scores across unrelated endpoints.
+- [ ] Add contract tests using recorded schema fixtures; no fake retrieval responses in production code.
 
-Exit criteria: a single-cube query can retrieve Azure chunks and approved GraphBuilder facts without copying source vectors or writing to GraphBuilder.
+Exit criteria: one product query fans out to its configured independent RAG services and returns normalized chunks. Each RAG service retains ownership of its existing Azure BM25/vector/RRF/semantic/Cohere pipeline. MultiCubeRAG does not call Azure Search or Cohere directly for these sources.
 
 ## Stage 3 — Query understanding and planning
 - [ ] Define provider-neutral LLM interface and Azure OpenAI implementation.
@@ -78,12 +82,15 @@ Exit criteria: demonstrated improvement on agreed datasets without unacceptable 
 
 ## Suggested first vertical slice
 
-Start with one question that requires two evidence sources:
-1. Search an existing Azure AI Search product index for a documented item/change.
-2. Retrieve the matching approved GraphBuilder fact and its source path.
-3. Return a cited answer with a trace showing both sources.
+Start with a Designcenter query and configure five independent endpoints: Designcenter primary, Simcenter, NX, Knowledge Base articles and SXA training URLs.
+1. Resolve Designcenter as the primary product.
+2. Load its configured additional endpoint list.
+3. Send each endpoint its own mapped payload (query, product/version, top_k, language and metadata filters).
+4. Let each endpoint run its existing retrieval, Azure RRF/semantic and Cohere reranking pipeline.
+5. Normalize and merge returned chunks, preserving source identity and native ranking metadata.
+6. Return one consolidated Top-K evidence set and an explain-plan showing which endpoints were selected and why.
 
-Only after that contract is stable should the planner add multi-hop routing across NX, Teamcenter and Capital.
+Then add Teamcenter release profiles (2612, 2512, 2606, etc.) and matching patch/custom-content endpoints through configuration.
 
 ## Explicitly out of scope for the first release
 
