@@ -145,3 +145,16 @@ MultiCubeRAG performs bounded parallel fan-out, response normalization, provenan
 The candidate pool and final context Top-K are separate limits. Keep every returned candidate until fusion and selection are complete. The source-aware selector gives each eligible endpoint one first-pass opportunity when context slots permit, then fills remaining slots by global RRF order. Eligibility is based on query-plan selection, successful retrieval, valid chunks and an optional endpoint-local quality gate. This is not a rigid per-source quota. See [evidence fusion and context selection](evidence-fusion-and-context-selection.md).
 
 See [retrieval routing](retrieval-routing.md), [endpoint payload contract](endpoint-payload-contract.md) and [example registry](../config/retrieval-sources.example.yaml).
+
+
+## 10. Hybrid RAG and ontology evidence
+
+MultiCubeRAG treats document RAG and governed graph retrieval as complementary evidence sources. RAG endpoints return unstructured document chunks using their existing Azure AI Search and endpoint-local ranking/Cohere pipeline. The GraphBuilder adapter returns approved facts, graph paths and provenance through supported read-only contracts. Optional PLM adapters can return authoritative object metadata and relationships when their contracts are available.
+
+The planner may execute independent document and graph retrieval hops concurrently, and dependent graph hops sequentially when an earlier result supplies identifiers for a later hop. Both result types are normalized into typed evidence variants, not flattened into a common relevance-score list.
+
+For graph evidence, retain fact/edge IDs, subject-predicate-object, ordered path, approval state, source provenance and product/revision/effectivity metadata when exposed. For document evidence, retain original chunk text, document/chunk identity, URL, section/page, endpoint, source-local rank and native rerank metadata. Never invent missing fields.
+
+Authorization, tenant, product, revision, effectivity and classification constraints are enforced before evidence is eligible for context. Graph paths must be supported by explicit source facts; vector similarity or document co-mention cannot create an engineering relationship. RAG endpoint lists are fused using endpoint-local ranks/RRF; Cohere scores are not compared with graph confidence, approval state or traversal depth. Conflicts and coverage gaps are returned explicitly.
+
+The final answer context is a typed evidence bundle containing graph facts/paths and document chunks with distinct provenance and trust labels. See [hybrid RAG and ontology architecture](hybrid-rag-ontology.md) for the detailed flow, example and implementation sequence.
