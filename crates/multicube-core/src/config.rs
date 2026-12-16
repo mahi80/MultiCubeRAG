@@ -20,7 +20,6 @@ pub struct RetrievalDefaults {
     pub candidates_per_index: usize,
     pub final_top_k: usize,
     pub cross_index_rrf_k: usize,
-    pub cohere_model: String,
 }
 #[derive(Debug, Clone, Deserialize)]
 pub struct IndexConfig {
