@@ -9,6 +9,7 @@ This plan separates the repository bootstrap from actual implementation. A folde
 - [x] Document GraphBuilder and Azure AI Search integration boundaries.
 - [ ] Add Cargo workspace and CI baseline.
 - [x] Define independent RAG endpoint registry, per-product fan-out profiles and endpoint-specific payload/response mappings.
+- [x] Specify candidate-pool preservation, cross-endpoint RRF, provenance-preserving deduplication and source-aware context selection.
 
 ## Stage 1 — Domain contracts and cube registry
 - [ ] Create typed IDs, QueryRequest, SecurityContext, CubeDefinition, RetrievalHop, EvidenceItem, Provenance and QueryResult.
@@ -23,13 +24,18 @@ Exit criteria: configuration loads deterministically; invalid or unsafe cube def
 - [ ] Load endpoint definitions and product/release routing profiles from YAML.
 - [ ] Support independent endpoint URLs, authentication references, timeouts and retry policies.
 - [ ] Build endpoint-specific request payloads from normalized query/product/version/top_k/language/metadata fields.
-- [ ] Normalize endpoint-specific response shapes into a common chunk envelope.
+- [ ] Normalize endpoint-specific response shapes into a common chunk envelope, preserving the full original chunk text and native ranking metadata.
 - [ ] Fan out to selected endpoints concurrently with required/optional source semantics.
-- [ ] Preserve each endpoint's index, chunk IDs, source URL, product/release, language, metadata, rank, retrieval score and Cohere rerank metadata.
-- [ ] Add bounded cross-endpoint deduplication and rank-based RRF; do not compare raw scores across unrelated endpoints.
-- [ ] Add contract tests using recorded schema fixtures; no fake retrieval responses in production code.
+- [ ] Preserve each endpoint's index, chunk IDs, source URL, product/release, language, metadata, source-local rank, retrieval score and Cohere rerank metadata.
+- [ ] Retain the full candidate pool until cross-source fusion and final context selection are complete.
+- [ ] Add bounded cross-endpoint deduplication that merges only proven identical chunks and retains every provenance reference.
+- [ ] Implement cross-endpoint RRF using one-based endpoint-local ranks; never compare raw scores from independent endpoints.
+- [ ] Implement source-aware context selection: one first-pass candidate per eligible source when slots permit, then fill remaining slots by fused rank; no rigid per-source quotas.
+- [ ] Add endpoint-local quality gates as optional configuration, never as cross-endpoint score comparisons.
+- [ ] Do not invoke a second Cohere pass in MultiCubeRAG.
+- [ ] Add contract and algorithm tests for candidate preservation, deduplication/provenance, RRF, source coverage, source failures and final token budget.
 
-Exit criteria: one product query fans out to its configured independent RAG services and returns normalized chunks. Each RAG service retains ownership of its existing Azure BM25/vector/RRF/semantic/Cohere pipeline. MultiCubeRAG does not call Azure Search or Cohere directly for these sources.
+Exit criteria: one product query fans out to its configured independent RAG services, retains every returned candidate through consolidation and returns a provenance-complete context set. Each RAG service retains ownership of its existing Azure BM25/vector/RRF/semantic/Cohere pipeline. MultiCubeRAG does not call Azure Search or Cohere directly for these sources.
 
 ## Stage 3 — Query understanding and planning
 - [ ] Define provider-neutral LLM interface and Azure OpenAI implementation.
@@ -82,15 +88,17 @@ Exit criteria: demonstrated improvement on agreed datasets without unacceptable 
 
 ## Suggested first vertical slice
 
-Start with a Designcenter query and configure five independent endpoints: Designcenter primary, Simcenter, NX, Knowledge Base articles and SXA training URLs.
+Start with a Designcenter query and configure six independent endpoints: Designcenter primary, Simcenter, NX, Polarion, Knowledge Base articles and SXA training URLs.
 1. Resolve Designcenter as the primary product.
 2. Load its configured additional endpoint list.
-3. Send each endpoint its own mapped payload (query, product/version, top_k, language and metadata filters).
+3. Send each endpoint its own mapped payload and request up to 20 already-reranked candidates.
 4. Let each endpoint run its existing retrieval, Azure RRF/semantic and Cohere reranking pipeline.
-5. Normalize and merge returned chunks, preserving source identity and native ranking metadata.
-6. Return one consolidated Top-K evidence set and an explain-plan showing which endpoints were selected and why.
+5. Retain the complete merged candidate pool; do not truncate to the final context Top-K.
+6. Normalize, deduplicate by stable identity and preserve all source references.
+7. Apply rank-based RRF followed by source-aware selection. Give each eligible source a first-pass opportunity when slots permit, then fill remaining slots by fused rank.
+8. Return the final context and an explain-plan/coverage report showing selected, successful, empty and failed endpoints, plus represented sources.
 
-Then add Teamcenter release profiles (2612, 2512, 2606, etc.) and matching patch/custom-content endpoints through configuration.
+Then add Teamcenter release profiles (2612, 2606, 2512, etc.) and matching patch/custom-content endpoints through configuration.
 
 ## Explicitly out of scope for the first release
 
@@ -99,3 +107,4 @@ Then add Teamcenter release profiles (2612, 2512, 2606, etc.) and matching patch
 - Re-embedding or copying every existing Azure AI Search index.
 - A new graph database owned by MultiCubeRAG.
 - Model training or GPU dependency.
+- A second Cohere reranking pass over the pooled endpoint results.
