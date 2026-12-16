@@ -8,6 +8,12 @@ It deliberately does not rebuild the knowledge graph. GraphBuilder owns ontology
 
 ## 2. Logical components
 
+### Retrieval endpoint registry
+
+The registry contains independently deployed RAG endpoints and product routing profiles. A product profile selects a primary endpoint and configured additional endpoints (for example Designcenter plus Simcenter, NX, Knowledge Base and SXA training). Endpoint payload and response schemas are independently configurable. The registry also supports release-specific profiles and patch/custom-content endpoints.
+
+Each endpoint owns its existing retrieval implementation, including Azure AI Search BM25/vector hybrid search, Azure RRF/semantic ranking and Cohere reranking where configured. MultiCubeRAG invokes the endpoint and consumes its already-retrieved chunks; it does not duplicate Azure Search or Cohere retrieval/reranking.
+
 ### Cube registry
 Loads versioned cube definitions and validates that every declared source adapter exists. A cube declares domain, entity types, relation types, capabilities, source identifiers, supported operations, security requirements and freshness policy.
 
@@ -126,3 +132,14 @@ Metrics include plan validity, cube selection precision, per-hop recall, retriev
 - Training a new embedding or reasoning model.
 - Automatically changing Teamcenter/NX/Capital records.
 - Claiming production Siemens integrations before credentials, schemas and contract tests exist.
+
+
+## Independent RAG endpoint orchestration
+
+A single user query may fan out to multiple independent RAG services. Product routing is configuration-driven, not hardcoded. For example, Designcenter can select its primary endpoint plus Simcenter, NX, knowledge-base articles and SXA training URLs. Teamcenter release profiles can select a release-specific primary endpoint plus matching patch/custom-content endpoints.
+
+Each selected endpoint receives its own configured payload mapping. Common inputs include query, product, release/version, top_k, language and additional metadata filters, but endpoint-specific field names and response shapes may differ. The normalized output preserves chunk text, URL, product/version, language, metadata, source identity, rank, retrieval score and Cohere reranker score/name where supplied.
+
+MultiCubeRAG performs bounded parallel fan-out, response normalization, cross-endpoint deduplication and optional rank-based fusion. It must not assume raw scores from independent rerankers are comparable. The default cross-endpoint fusion is RRF over endpoint ranks; no second Cohere reranking pass is implied.
+
+See [retrieval routing](retrieval-routing.md), [endpoint payload contract](endpoint-payload-contract.md) and [example registry](../config/retrieval-sources.example.yaml).
