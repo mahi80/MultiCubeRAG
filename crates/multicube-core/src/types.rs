@@ -42,8 +42,9 @@ pub struct SourceReference {
     pub product: Option<String>,
     pub release: Option<String>,
     pub source_rank: usize,
-    pub azure_score: Option<f64>,
-    pub cohere_score: Option<f64>,
+    pub retrieval_score: Option<f64>,
+    pub reranker_score: Option<f64>,
+    pub reranker_name: Option<String>,
     pub endpoint_priority: i32,
 }
 
@@ -59,9 +60,11 @@ pub struct SearchHit {
     pub url: Option<String>,
     pub product: Option<String>,
     pub release: Option<String>,
-    pub azure_score: Option<f64>,
+    pub retrieval_score: Option<f64>,
     pub cross_index_rrf_score: f64,
-    pub cohere_score: Option<f64>,
+    pub reranker_score: Option<f64>,
+    #[serde(default)]
+    pub reranker_name: Option<String>,
     /// One-based position in the endpoint's already-ranked response.
     #[serde(default)]
     pub source_rank: usize,
