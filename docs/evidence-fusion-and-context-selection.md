@@ -43,11 +43,11 @@ The RRF score is a rank-fusion score, not a calibrated probability of relevance.
 
 ## Deduplication and provenance
 
-1. Prefer a stable composite identity: source ID + document ID + chunk ID.
-2. Merge cross-endpoint results only when stable identity proves they represent the same underlying chunk.
+1. Use the stable source index/collection name + chunk ID as the current implementation's deduplication identity. If a future endpoint contract exposes a stronger source/document/chunk tuple, prefer that complete tuple.
+2. Merge cross-endpoint results only when stable identity proves they represent the same underlying chunk. If chunk identity is missing, keep the result endpoint-local.
 3. Retain every endpoint/source reference, source-local rank and native score on the merged item.
 4. Never deduplicate solely by URL. Multiple chunks from one page are distinct evidence.
-5. If stable identity is unavailable, keep results separate unless a conservative, explicitly configured content identity proves equivalence.
+5. If stable identity is unavailable, keep results separate; URL is never a fallback deduplication key.
 
 A duplicate must not cause the system to lose the fact that multiple indexes or endpoints independently surfaced the same evidence.
 
@@ -101,7 +101,7 @@ This makes it possible to distinguish a retrieval miss (the endpoint did not ret
 3. Fewer final slots than eligible endpoints: selection is deterministic and reports the uncovered endpoints.
 4. One endpoint fails or returns no valid chunks: it receives no coverage slot; successful endpoints still contribute.
 5. An endpoint-local quality gate rejects its weak candidates without comparing its score to another endpoint's scale.
-6. Identical stable chunk IDs from two endpoints merge into one evidence item and preserve both provenance references.
+6. Identical index/collection + chunk IDs from two endpoints merge into one evidence item and preserve both provenance references.
 7. Different chunks from the same URL remain separate.
 8. RRF uses one-based ranks and is deterministic for ties.
 9. Native scores are preserved but never compared across endpoints.
