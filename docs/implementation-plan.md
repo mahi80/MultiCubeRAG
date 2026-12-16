@@ -10,6 +10,7 @@ This plan separates the repository bootstrap from actual implementation. A folde
 - [ ] Add Cargo workspace and CI baseline.
 - [x] Define independent RAG endpoint registry, per-product fan-out profiles and endpoint-specific payload/response mappings.
 - [x] Specify candidate-pool preservation, cross-endpoint RRF, provenance-preserving deduplication and source-aware context selection.
+- [x] Specify candidate-pool preservation, cross-endpoint RRF, provenance-preserving deduplication and source-aware context selection.
 
 ## Stage 1 — Domain contracts and cube registry
 - [ ] Create typed IDs, QueryRequest, SecurityContext, CubeDefinition, RetrievalHop, EvidenceItem, Provenance and QueryResult.
