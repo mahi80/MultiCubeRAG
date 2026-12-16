@@ -9,7 +9,6 @@ defaults:
   candidates_per_index: 30
   final_top_k: 8
   cross_index_rrf_k: 60
-  cohere_model: rerank-v3.5
 
 indexes:
   - name: teamcenter-2612-base
