@@ -62,13 +62,103 @@ MultiCubeRAG preserves the full text and provenance of every returned candidate,
 
 See [evidence fusion and context selection](docs/evidence-fusion-and-context-selection.md) and [retrieval routing](docs/retrieval-routing.md).
 
-## Cross-source evidence consolidation
+### How an existing RAG API plugs into MultiCubeRAG
 
-The endpoint candidate pool and final answer-context Top-K are separate limits. For example, a Designcenter query can request up to 20 already-reranked chunks from each of six configured sources (Designcenter, Simcenter, NX, Polarion, KB and SXA) before selecting the final context.
+**The existing endpoint remains the retrieval system. MultiCubeRAG becomes the fan-out and cross-endpoint orchestration layer.** You do not need to replace the current payload-driven API or migrate its Azure AI Search indexes.
 
-MultiCubeRAG preserves the full text and provenance of every returned candidate, deduplicates only on stable chunk identity, and uses rank-based RRF rather than comparing raw Cohere scores across endpoints. A source-aware first selection pass gives each eligible source a chance to contribute when the final context has enough slots; remaining slots are filled by fused rank. This is not a rigid quota, and MultiCubeRAG does not run Cohere a second time.
+```mermaid
+flowchart TD
+    A[Client / Copilot] --> B[MultiCubeRAG API]
+    B --> C[Query + product/version + filters]
+    C --> D[Cube registry and routing profile]
+    D --> E1[Designcenter RAG API]
+    D --> E2[Simcenter RAG API]
+    D --> E3[NX RAG API]
+    D --> E4[Polarion RAG API]
+    D --> E5[Knowledge Base RAG API]
+    D --> E6[SXA Training RAG API]
+    E1 --> F1[Azure AI Search: BM25 + vector/hybrid]
+    E2 --> F2[Azure AI Search: BM25 + vector/hybrid]
+    E3 --> F3[Azure AI Search: BM25 + vector/hybrid]
+    E4 --> F4[Azure AI Search: BM25 + vector/hybrid]
+    E5 --> F5[Azure AI Search: BM25 + vector/hybrid]
+    E6 --> F6[Configured source retrieval]
+    F1 --> G1[Azure RRF / semantic ranking]
+    F2 --> G2[Azure RRF / semantic ranking]
+    F3 --> G3[Azure RRF / semantic ranking]
+    F4 --> G4[Azure RRF / semantic ranking]
+    F5 --> G5[Azure RRF / semantic ranking]
+    F6 --> G6[Endpoint ranking]
+    G1 --> H1[Cohere rerank, if configured]
+    G2 --> H2[Cohere rerank, if configured]
+    G3 --> H3[Cohere rerank, if configured]
+    G4 --> H4[Cohere rerank, if configured]
+    G5 --> H5[Cohere rerank, if configured]
+    G1 --> I[Endpoint returns ranked chunks]
+    H1 --> I
+    H2 --> I
+    H3 --> I
+    H4 --> I
+    H5 --> I
+    G6 --> I
+    I --> J[MultiCubeRAG: normalize + preserve provenance]
+    J --> K[Stable-identity deduplication]
+    K --> L[Rank-based cross-endpoint RRF]
+    L --> M[Source-aware final Top-K]
+    M --> N[Evidence context + source coverage]
+    N --> A
+```
 
-See [evidence fusion and context selection](docs/evidence-fusion-and-context-selection.md) and [retrieval routing](docs/retrieval-routing.md).
+The diagram shows the **current/default contract**: each endpoint completes its own retrieval and optional Cohere reranking, then returns ranked chunks. MultiCubeRAG does not call Azure AI Search or Cohere directly in this mode. It merges endpoint result lists using source-local ranks, not incomparable raw scores.
+
+### Request example
+
+A client can keep using one normalized request shape. MultiCubeRAG maps it into each endpoint's existing payload schema (for example, `query` versus `question`, or `version` versus `product_version`).
+
+```json
+{
+  "query": "How do I configure a Designcenter workflow?",
+  "product": "Designcenter",
+  "version": "2612",
+  "top_k": 8,
+  "language": "en",
+  "filters": {
+    "customer": "acme",
+    "content_type": ["documentation", "training"]
+  },
+  "include_additional_sources": true
+}
+```
+
+Example routing profile:
+- Primary: Designcenter.
+- Additional sources: Simcenter, NX, Polarion, Knowledge Base and SXA training.
+- Candidate request: up to 20 chunks per endpoint.
+- Final context: 8 chunks after consolidation.
+
+With six successful endpoints, the candidate pool can contain up to 120 chunks before deduplication and final selection. Each result retains its endpoint, source/index, document/chunk identity, original text, URL, version, metadata, source-local rank and any endpoint-provided rerank metadata.
+
+### Where Cohere runs: two distinct integration modes
+
+| Mode | Flow | What must change |
+|---|---|---|
+| **A. Existing endpoint rerank (default; matches the current API contract)** | Azure retrieval and endpoint-local ranking → Cohere inside each endpoint (where configured) → MultiCubeRAG rank fusion and Top-K | MultiCubeRAG only needs HTTP fan-out, payload/response mappings and evidence fusion. No second Cohere pass. |
+| B. One global Cohere rerank | Each endpoint returns a larger pre-Cohere candidate list → MultiCubeRAG merges/deduplicates → one Cohere call over the pooled candidates → final Top-K | Each existing endpoint must expose a retrieval-only / `rerank=false` mode (or a separate candidate API). MultiCubeRAG then needs a Cohere adapter, credentials, token budgeting and global rerank evaluation. |
+
+**Do not silently implement Mode B against today's fully-reranked endpoint response.** If endpoint APIs only return post-Cohere results, a global Cohere pass would be a second rerank, not a replacement. Start with Mode A to preserve current behavior. Adopt Mode B only if the API owners explicitly expose pre-Cohere candidates and evaluation shows a measurable benefit.
+
+### Developer integration checklist
+
+1. Register each existing endpoint URL, auth reference, timeout, candidate limit and required/optional status in configuration.
+2. Define per-endpoint request mappings from the normalized query fields and mandatory security filters.
+3. Define response mappings for the result array, chunk ID, text, document/source identity, URL, product/version, metadata and rank.
+4. Implement bounded asynchronous HTTP fan-out with timeout, retry and partial-failure handling.
+5. Normalize results without truncating or rewriting original chunk text.
+6. Deduplicate only on stable source/document/chunk identity; retain all source references.
+7. Apply rank-based RRF and source-aware final context selection; return source coverage and failures.
+8. Add contract tests using sanitized real endpoint responses, then integration tests against the deployed services.
+
+**Current implementation boundary:** the repository documents and has initial Rust evidence-fusion logic, but production HTTP fan-out, endpoint-specific payload/response adapters and API wiring are still outstanding. The checklist above is the remaining integration work, not a claim that the live endpoints are already connected.
 
 ## Proposed workspace layout
 
