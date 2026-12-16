@@ -2,7 +2,7 @@ use multicube_core::{SearchHit, SourceReference};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 fn stable_key(hit: &SearchHit) -> (String, String, String) {
-    if hit.chunk_id.is_empty() {
+    if hit.chunk_id.is_empty() || hit.document_id.is_none() {
         (hit.endpoint_id.clone(), String::new(), format!("rank:{}", hit.source_rank))
     } else {
         (
@@ -193,7 +193,7 @@ mod tests {
             endpoint_id: endpoint.into(),
             index_name: index.into(),
             source_id: Some(index.into()),
-            document_id: None,
+            document_id: Some(format!("doc-{chunk}")),
             chunk_id: format!("chunk-{chunk}"),
             content: format!("original {endpoint} content {chunk}"),
             title: Some(format!("title-{endpoint}")),
