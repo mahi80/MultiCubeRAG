@@ -43,8 +43,8 @@ The RRF score is a rank-fusion score, not a calibrated probability of relevance.
 
 ## Deduplication and provenance
 
-1. Use the stable source index/collection name + chunk ID as the current implementation's deduplication identity. If a future endpoint contract exposes a stronger source/document/chunk tuple, prefer that complete tuple.
-2. Merge cross-endpoint results only when stable identity proves they represent the same underlying chunk. If chunk identity is missing, keep the result endpoint-local.
+1. Use source ID (falling back to index/collection name) + document ID + chunk ID as the current implementation's deduplication identity.
+2. Merge cross-endpoint results only when all three identity parts are available and prove they represent the same underlying chunk. If document or chunk identity is missing, keep the result endpoint-local.
 3. Retain every endpoint/source reference, source-local rank and native score on the merged item.
 4. Never deduplicate solely by URL. Multiple chunks from one page are distinct evidence.
 5. If stable identity is unavailable, keep results separate; URL is never a fallback deduplication key.
