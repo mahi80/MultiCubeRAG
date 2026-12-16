@@ -1,0 +1,128 @@
+# Architecture
+
+## 1. Purpose and boundary
+
+MultiCubeRAG is the query-time coordination layer for questions whose evidence spans multiple logical knowledge domains. It coordinates search retrieval, governed graph retrieval and approved enterprise source adapters.
+
+It deliberately does not rebuild the knowledge graph. GraphBuilder owns ontology lifecycle, source ingestion, extraction proposals, evidence verification, SME approval, entity resolution, temporal facts, graph persistence and audit. MultiCubeRAG consumes the resulting approved graph facts and retrieval contracts.
+
+## 2. Logical components
+
+### Cube registry
+Loads versioned cube definitions and validates that every declared source adapter exists. A cube declares domain, entity types, relation types, capabilities, source identifiers, supported operations, security requirements and freshness policy.
+
+### Query understanding
+Converts the user question into a typed request:
+- intent and expected answer shape;
+- entities and identifiers;
+- product/domain scope;
+- revision, effectivity and configuration constraints;
+- requested time perspective;
+- caller security context.
+
+LLM output is a proposal. It is schema-validated and cannot override caller identity, authorization filters or policy.
+
+### Planner
+Selects candidate cubes using declared capabilities and query entities. Produces a directed plan of retrieval hops with dependencies, budgets, expected evidence and stop conditions. The plan is inspectable and validated before execution.
+
+### Execution engine
+Runs independent hops concurrently and dependent hops sequentially. Enforces hop count, wall-clock timeout, per-adapter timeout, result limits, cancellation, bounded retries and circuit-breaking. Retries are restricted to transient failures and respect Retry-After.
+
+### Adapters
+Adapters implement typed contracts and translate between MultiCubeRAG requests and source-specific APIs. Initial adapters:
+- Azure AI Search: existing indexes/aliases, hybrid and vector search, metadata filters and original chunk references.
+- GraphBuilder: approved fact lookup, graph neighborhood/path retrieval and provenance.
+- Teamcenter, NX and Capital: read-only metadata and relationship retrieval, added only when API access and contracts are available.
+
+### Evidence service
+Normalizes evidence into one envelope while retaining original source identity. It performs deduplication, provenance checks, revision/effectivity checks, contradiction detection, authorization-scope checks and coverage assessment. It must never convert a missing edge into an inferred fact.
+
+### Reranking and context assembly
+Ranks evidence for the requested question, balances evidence across required hops, removes duplicate text without losing source references and builds a bounded context package for the calling assistant.
+
+### API and CLI
+The API exposes query, explain-plan, health and readiness operations. The CLI validates configuration, lists cubes, dry-runs plans and executes evaluation datasets.
+
+## 3. Data flow
+
+1. Request enters with authenticated principal and correlation ID.
+2. Security context is frozen for the request.
+3. Query understanding extracts intent and candidate identifiers.
+4. Planner chooses cubes and creates a bounded plan.
+5. Plan validator checks capabilities, policies and hop budgets.
+6. Execution engine calls adapters.
+7. Adapters return source-native IDs, snippets/facts, revisions and source provenance.
+8. Evidence service validates and normalizes results.
+9. Coverage checker identifies unsupported hops and conflicting facts.
+10. Context assembler returns evidence, citations, graph paths, limitations and execution trace.
+
+## 4. GraphBuilder integration
+
+GraphBuilder remains the system of record for the governed graph and review lifecycle. MultiCubeRAG must use GraphBuilder's documented API or read-only MCP surface. It must not write directly to GraphBuilder's database or graph store.
+
+The adapter should:
+- request approved facts only for normal answer generation;
+- retain fact IDs, source document/chunk IDs, quotes, approver and approval timestamp where exposed;
+- preserve graph path direction and relation type;
+- pass product/version and caller scope filters;
+- expose freshness and graph sync timestamps;
+- distinguish no result from unavailable service;
+- avoid treating proposed or rejected facts as approved evidence.
+
+GraphBuilder's current README describes a retrieval API that combines index and graph evidence and a read-only MCP server. Prefer that stable retrieval contract when it satisfies the use case; use lower-level graph APIs only where path-level evidence is needed.
+
+## 5. Azure AI Search integration
+
+Use the existing index names or aliases and their configured field mappings. Do not copy vector fields, create shadow indexes or re-chunk content.
+
+Each source configuration must define:
+- service endpoint and authentication mode;
+- index or alias;
+- key field;
+- searchable text fields;
+- vector field and embedding deployment/model identity when vector search is used;
+- product, version, document, chunk and source URL fields;
+- filterable authorization and lifecycle fields;
+- sortable paging key when scanning is needed.
+
+Query-time retrieval should use hybrid search where supported and carry caller filters into every request. A cube can point to one or more indexes, and multiple cubes may share a physical index with different mandatory filters.
+
+## 6. Siemens PLM cube boundaries
+
+### NX
+CAD parts, assemblies, features, occurrence/usage relationships, model metadata and revision context. A search hit alone does not prove assembly membership; that relationship must be retrieved from an authoritative source or approved graph fact.
+
+### Teamcenter
+Items, item revisions, BOM lines/occurrences, datasets, change objects, lifecycle state, release status, effectivity and configuration context.
+
+### Capital
+Electrical components, connectors, pins, wires, harnesses, splice/junctions and connectivity relationships.
+
+### Engineering Knowledge
+Manuals, technical publications, SOPs, standards, troubleshooting and validation procedures. Document citations retain page/topic/breadcrumb and version metadata.
+
+## 7. Security and correctness
+
+- Authorization is deny-by-default and enforced in every adapter.
+- Never trust an LLM-generated filter as an authorization decision.
+- Preserve tenant, principal, groups/roles, classification and source ACL constraints.
+- Do not cross product, revision, configuration or effectivity boundaries without an explicit plan constraint.
+- Graph traversal must re-check access for every returned node, edge and source.
+- Distinguish authoritative source records from document-derived statements.
+- Return conflicts and unknowns; do not silently choose one conflicting revision.
+- Do not claim impact is exhaustive unless source coverage and traversal limits support that claim.
+- All write operations remain outside the initial scope.
+
+## 8. Operational controls
+
+Every request has limits for maximum hops, maximum candidate cubes, maximum results per hop, total evidence tokens/bytes, total duration and concurrent adapter calls. Logs include correlation ID, plan ID, cube ID, adapter name, timings, retry count and outcome, but never secrets or unrestricted source text.
+
+Metrics include plan validity, cube selection precision, per-hop recall, retrieval latency, evidence coverage, citation correctness, unsupported-answer rate and cost.
+
+## 9. Non-goals
+
+- Replacing GraphBuilder's graph construction and governance.
+- Replacing Azure AI Search.
+- Training a new embedding or reasoning model.
+- Automatically changing Teamcenter/NX/Capital records.
+- Claiming production Siemens integrations before credentials, schemas and contract tests exist.
