@@ -101,7 +101,7 @@ See [evidence fusion and context selection](docs/evidence-fusion-and-context-sel
     │   ├── reranking/                 # Evidence ranking and relevance fusion
     │   ├── llm-provider/              # Provider traits and Azure OpenAI implementation
     │   ├── adapters/
-    │   │   ├── azure-ai-search/       # Existing index/alias hybrid and vector retrieval
+    │   │   ├── rag-endpoint/          # Configurable HTTP adapters for independent RAG services
     │   │   ├── graphbuilder/          # Approved-fact and graph-query integration
     │   │   ├── teamcenter/            # Read-only Teamcenter connector boundary
     │   │   ├── nx/                    # NX metadata/relationship connector boundary
@@ -199,7 +199,8 @@ No GPU or model training is required for the retrieval/orchestration path. Candl
 ## Current implementation status
 
 - GraphBuilder: existing implementation; see its README and feature documentation for capabilities and explicitly documented limitations.
-- MultiCubeRAG: repository bootstrap and architecture specification.
-- Not yet implemented here: Rust crates, configurable multi-endpoint RAG fan-out adapter, production API and benchmark results.
+- MultiCubeRAG: Rust workspace, initial product/index planner and typed search-hit contract; cross-endpoint RRF, stable-identity deduplication and source-aware Top-K selection are implemented in the adapters fusion module with unit tests.
+- Not yet implemented end to end: independent RAG endpoint HTTP fan-out and payload/response adapters, production API wiring, runtime configuration validation, CI execution and benchmark results.
+- MultiCubeRAG does not expose or invoke a Cohere reranker. Cohere reranking remains inside the independent RAG services.
 
 See [Implementation plan](docs/implementation-plan.md) for staged delivery.
