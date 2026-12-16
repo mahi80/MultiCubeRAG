@@ -35,6 +35,8 @@ pub struct SelectedIndex {
 pub struct SourceReference {
     pub endpoint_id: String,
     pub index_name: String,
+    pub source_id: Option<String>,
+    pub document_id: Option<String>,
     pub chunk_id: String,
     pub original_content: String,
     pub title: Option<String>,
@@ -55,6 +57,10 @@ pub struct SearchHit {
     #[serde(default)]
     pub endpoint_id: String,
     pub index_name: String,
+    #[serde(default)]
+    pub source_id: Option<String>,
+    #[serde(default)]
+    pub document_id: Option<String>,
     pub chunk_id: String,
     pub content: String,
     pub title: Option<String>,
