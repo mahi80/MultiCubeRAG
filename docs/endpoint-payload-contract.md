@@ -44,7 +44,7 @@ Keep the endpoint-native payload or a policy-approved subset for audit/debugging
 
 Each endpoint returns already-retrieved and, where configured, already-Cohere-reranked chunks. MultiCubeRAG does not rerank the merged pool with Cohere.
 
-Deduplicate by stable source/document/chunk identity. Cross-endpoint results may be merged only when identity proves they represent the same underlying chunk. Preserve all endpoint/source references, source-local ranks and native scores on the merged evidence item. URL alone is not a safe chunk key; do not merge distinct chunks merely because they come from the same page.
+The current Rust SearchHit contract deduplicates by stable index/collection name + chunk ID. Cross-endpoint results may be merged only when that identity proves they represent the same underlying chunk. If a future endpoint exposes a stronger source/document/chunk tuple, use the complete tuple. When chunk identity is missing, keep results separate. Preserve all endpoint/source references, source-local ranks and native scores on the merged evidence item. URL alone is not a safe chunk key; do not merge distinct chunks merely because they come from the same page.
 
 Use RRF over source-local rank positions for cross-endpoint fusion. Preserve native scores for diagnostics and source-local quality gates, but do not compare them across endpoints. See [evidence fusion and context selection](evidence-fusion-and-context-selection.md).
 
