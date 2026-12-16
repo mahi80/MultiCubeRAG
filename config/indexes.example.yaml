@@ -2,7 +2,7 @@
 # This catalog describes logical routing metadata only. Physical Azure Search retrieval,
 # hybrid ranking and Cohere reranking remain inside the independently deployed RAG endpoints.
 defaults:
-  candidates_per_index: 30
+  candidates_per_index: 20
   final_top_k: 8
   cross_index_rrf_k: 60
 
