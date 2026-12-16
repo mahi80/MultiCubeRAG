@@ -29,14 +29,14 @@ Exit criteria: configuration loads deterministically; invalid or unsafe cube def
 - [ ] Fan out to selected endpoints concurrently with required/optional source semantics.
 - [ ] Preserve each endpoint's index, chunk IDs, source URL, product/release, language, metadata, source-local rank, retrieval score and Cohere rerank metadata.
 - [ ] Retain the full candidate pool until cross-source fusion and final context selection are complete.
-- [ ] Add bounded cross-endpoint deduplication that merges only proven identical chunks and retains every provenance reference.
-- [ ] Implement cross-endpoint RRF using one-based endpoint-local ranks; never compare raw scores from independent endpoints.
-- [ ] Implement source-aware context selection: one first-pass candidate per eligible source when slots permit, then fill remaining slots by fused rank; no rigid per-source quotas.
+- [x] Add bounded cross-endpoint deduplication that merges only proven identical chunks and retains every provenance reference.
+- [x] Implement cross-endpoint RRF using one-based endpoint-local ranks; never compare raw scores from independent endpoints.
+- [x] Implement source-aware context selection: one first-pass candidate per eligible source when slots permit, then fill remaining slots by fused rank; no rigid per-source quotas.
 - [ ] Add endpoint-local quality gates as optional configuration, never as cross-endpoint score comparisons.
-- [ ] Do not invoke a second Cohere pass in MultiCubeRAG.
+- [x] Remove the MultiCubeRAG Cohere reranker module; endpoint-owned reranking remains upstream.
 - [ ] Add contract and algorithm tests for candidate preservation, deduplication/provenance, RRF, source coverage, source failures and final token budget.
 
-Exit criteria: one product query fans out to its configured independent RAG services, retains every returned candidate through consolidation and returns a provenance-complete context set. Each RAG service retains ownership of its existing Azure BM25/vector/RRF/semantic/Cohere pipeline. MultiCubeRAG does not call Azure Search or Cohere directly for these sources.
+Exit criteria: one product query fans out to its configured independent RAG services, retains every returned candidate through consolidation and returns a provenance-complete context set. Each RAG service retains ownership of its existing Azure BM25/vector/RRF/semantic/Cohere pipeline. MultiCubeRAG does not call Azure Search or Cohere directly for these sources. The fusion and source-aware selection functions are implemented; endpoint fan-out and API integration remain outstanding.
 
 ## Stage 3 — Query understanding and planning
 - [ ] Define provider-neutral LLM interface and Azure OpenAI implementation.
