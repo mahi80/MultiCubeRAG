@@ -9,8 +9,13 @@ anyhow.workspace = true
 axum.workspace = true
 multicube-core = { path = "../multicube-core" }
 multicube-adapters = { path = "../multicube-adapters" }
+serde.workspace = true
 serde_json.workspace = true
+serde_yaml.workspace = true
 tokio.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
 futures.workspace = true
+
+[dev-dependencies]
+tower = { version = "0.5", features = ["util"] }
