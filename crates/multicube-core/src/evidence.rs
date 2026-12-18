@@ -4,7 +4,7 @@ use crate::{SearchHit, SourceReference};
 
 /// Evidence kinds remain explicit throughout consolidation. Graph confidence is
 /// never represented as a document relevance or RRF score.
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Evidence {
     DocumentChunk(DocumentChunkEvidence),
@@ -12,7 +12,7 @@ pub enum Evidence {
     GraphPath(GraphPathEvidence),
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DocumentChunkEvidence {
     pub hit: SearchHit,
 }
@@ -72,7 +72,7 @@ pub struct GraphChunkReference {
 
 /// A common provenance reference for consumers that need to inspect where a
 /// document result originated without flattening graph evidence into a chunk.
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DocumentProvenance {
     pub source: SourceReference,
 }
