@@ -1,0 +1,57 @@
+# Illustrative catalog only. Replace logical names/field mappings with verified
+# environment-specific values before enabling live adapters. No service URLs or secrets.
+defaults:
+  candidates_per_index: 20
+  final_top_k: 8
+  cross_index_rrf_k: 60
+
+indexes:
+  - name: nx-2612
+    product: NX
+    release: "2612"
+    kind: base
+    enabled: false
+    priority: 10
+    aliases: ["NX", "NX CAD"]
+    routing_keywords: ["modeling", "assembly", "feature"]
+    fields:
+      id: chunk_id
+      text: content
+      title: title
+      url: url
+      product: product
+      release: release
+      vector: embedding
+    vector_query: true
+
+  - name: teamcenter-2612
+    product: Teamcenter
+    release: "2612"
+    kind: base
+    enabled: false
+    priority: 10
+    aliases: ["Teamcenter", "TC"]
+    routing_keywords: ["BOM", "item revision", "change order"]
+    fields:
+      id: chunk_id
+      text: content
+      title: title
+      url: url
+      product: product
+      release: release
+    vector_query: false
+
+  - name: engineering-knowledge
+    product: Engineering Knowledge
+    release: "*"
+    kind: base
+    enabled: false
+    priority: 5
+    aliases: ["knowledge base", "SOP", "manual"]
+    routing_keywords: ["procedure", "troubleshooting", "validation"]
+    fields:
+      id: chunk_id
+      text: content
+      title: title
+      url: url
+    vector_query: false
