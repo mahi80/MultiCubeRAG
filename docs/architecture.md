@@ -144,7 +144,7 @@ MultiCubeRAG performs bounded parallel fan-out, response normalization, provenan
 
 The candidate pool and final context Top-K are separate limits. Keep every returned candidate until fusion and selection are complete. The source-aware selector gives each eligible endpoint one first-pass opportunity when context slots permit, then fills remaining slots by global RRF order. Eligibility is based on query-plan selection, successful retrieval, valid chunks and an optional endpoint-local quality gate. This is not a rigid per-source quota. See [evidence fusion and context selection](evidence-fusion-and-context-selection.md).
 
-See [retrieval routing](retrieval-routing.md), [endpoint payload contract](endpoint-payload-contract.md) and [example registry](../config/retrieval-sources.example.yaml).
+See [retrieval routing](retrieval-routing.md), [endpoint payload contract](endpoint-payload-contract.md) and [client config](CLIENT-CONFIG.md).
 
 
 ## 10. Hybrid RAG and ontology evidence

@@ -115,8 +115,14 @@ mod tests {
             }],
         };
         let value = serde_json::to_value(Evidence::GraphFact(fact.clone())).unwrap();
-        assert_eq!(value["graph_fact"]["relation"], json!("documentedForRelease"));
-        assert_eq!(value["graph_fact"]["supporting_chunks"][0]["external_chunk_id"], json!("chunk-42"));
+        assert_eq!(
+            value["graph_fact"]["relation"],
+            json!("documentedForRelease")
+        );
+        assert_eq!(
+            value["graph_fact"]["supporting_chunks"][0]["external_chunk_id"],
+            json!("chunk-42")
+        );
         assert!(Evidence::GraphFact(fact).is_approved_graph_evidence());
     }
 
@@ -146,8 +152,18 @@ mod tests {
             path_id: "p1".into(),
             node_ids: vec!["a".into(), "b".into(), "c".into()],
             edges: vec![
-                GraphPathEdge { fact_id: "f1".into(), subject_id: "a".into(), relation: "uses".into(), object_id: "b".into() },
-                GraphPathEdge { fact_id: "f2".into(), subject_id: "b".into(), relation: "requires".into(), object_id: "c".into() },
+                GraphPathEdge {
+                    fact_id: "f1".into(),
+                    subject_id: "a".into(),
+                    relation: "uses".into(),
+                    object_id: "b".into(),
+                },
+                GraphPathEdge {
+                    fact_id: "f2".into(),
+                    subject_id: "b".into(),
+                    relation: "requires".into(),
+                    object_id: "c".into(),
+                },
             ],
             approval: GraphApproval::Approved,
             product: Some("NX".into()),
@@ -157,7 +173,10 @@ mod tests {
         let evidence = Evidence::GraphPath(path);
         assert!(evidence.is_approved_graph_evidence());
         let value = serde_json::to_value(evidence).unwrap();
-        assert_eq!(value["graph_path"]["edges"][1]["relation"], json!("requires"));
+        assert_eq!(
+            value["graph_path"]["edges"][1]["relation"],
+            json!("requires")
+        );
         assert!(value["graph_path"].get("cross_index_rrf_score").is_none());
     }
 }

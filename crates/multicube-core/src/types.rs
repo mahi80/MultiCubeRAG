@@ -2,30 +2,71 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use uuid::Uuid;
 
+/// Caller payload: product + release drive routing; nothing is inferred from query text.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct QueryRequest {
     pub query: String,
-    pub product: Option<String>,
+    pub product: String,
+    #[serde(default)]
     pub release: Option<String>,
+    #[serde(default)]
     pub top_k: Option<usize>,
     #[serde(default)]
-    pub compare_releases: bool,
+    pub language: Option<String>,
+    /// Per-request include/exclude filters. They can only narrow client defaults.
     #[serde(default)]
-    pub include_patches: bool,
+    pub filters: Vec<RequestFilter>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RequestFilter {
+    pub field: String,
+    #[serde(default)]
+    pub include: Vec<String>,
+    #[serde(default)]
+    pub exclude: Vec<String>,
+    /// "index" (default; `index` required) or "all".
+    #[serde(default)]
+    pub scope: Option<String>,
+    #[serde(default)]
+    pub index: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum IndexRole {
+    Primary,
+    Additional,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RetrievalPlan {
     pub plan_id: Uuid,
+    pub client_id: String,
+    pub product: String,
+    pub release: Option<String>,
+    pub candidates_per_index: usize,
+    pub final_top_k: usize,
+    /// Primary first, then additional indexes in configured order.
     pub selected_indexes: Vec<SelectedIndex>,
-    pub explanation: String,
+    pub skipped_indexes: Vec<SkippedIndex>,
+    pub warnings: Vec<String>,
 }
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SelectedIndex {
-    pub name: String,
+    pub id: String,
+    pub azure_index: String,
     pub product: String,
     pub release: String,
-    pub kind: String,
+    pub role: IndexRole,
+    /// OData `$filter` to send with the Azure query (and with chunk hydration).
+    pub odata_filter: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SkippedIndex {
+    pub id: String,
     pub reason: String,
 }
 

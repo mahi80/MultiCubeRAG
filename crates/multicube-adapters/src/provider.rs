@@ -106,7 +106,11 @@ pub async fn run_bounded<T: Send + 'static>(
     .collect::<Vec<_>>()
     .await;
 
-    results.sort_by(|a, b| a.priority.cmp(&b.priority).then(a.provider_id.cmp(&b.provider_id)));
+    results.sort_by(|a, b| {
+        a.priority
+            .cmp(&b.priority)
+            .then(a.provider_id.cmp(&b.provider_id))
+    });
     results
 }
 
@@ -115,14 +119,25 @@ mod tests {
     use super::*;
 
     fn descriptor(id: &str, priority: i32, timeout_ms: u64) -> ProviderDescriptor {
-        ProviderDescriptor { id: id.into(), priority, required: false, timeout_ms }
+        ProviderDescriptor {
+            id: id.into(),
+            priority,
+            required: false,
+            timeout_ms,
+        }
     }
 
     #[tokio::test]
     async fn records_success_and_failure_without_aborting_other_providers() {
         let tasks: Vec<(ProviderDescriptor, ProviderFuture<&'static str>)> = vec![
-            (descriptor("b", 20, 500), Box::pin(async { Ok(vec!["evidence"]) })),
-            (descriptor("a", 10, 500), Box::pin(async { Err(ProviderFailureKind::Unavailable) })),
+            (
+                descriptor("b", 20, 500),
+                Box::pin(async { Ok(vec!["evidence"]) }),
+            ),
+            (
+                descriptor("a", 10, 500),
+                Box::pin(async { Err(ProviderFailureKind::Unavailable) }),
+            ),
         ];
         let results = run_bounded(tasks, 2).await;
         assert_eq!(results.len(), 2);
@@ -134,12 +149,13 @@ mod tests {
 
     #[tokio::test]
     async fn provider_timeout_is_reported_independently() {
-        let tasks: Vec<(ProviderDescriptor, ProviderFuture<&'static str>)> = vec![
-            (descriptor("slow", 1, 1), Box::pin(async {
+        let tasks: Vec<(ProviderDescriptor, ProviderFuture<&'static str>)> = vec![(
+            descriptor("slow", 1, 1),
+            Box::pin(async {
                 tokio::time::sleep(Duration::from_millis(25)).await;
                 Ok(vec!["late"])
-            })),
-        ];
+            }),
+        )];
         let results = run_bounded(tasks, 1).await;
         assert_eq!(results[0].status, ProviderExecutionStatus::TimedOut);
         assert_eq!(results[0].failure, Some(ProviderFailureKind::Timeout));
@@ -147,9 +163,8 @@ mod tests {
 
     #[tokio::test]
     async fn zero_parallelism_is_safely_clamped_to_one() {
-        let tasks: Vec<(ProviderDescriptor, ProviderFuture<u8>)> = vec![
-            (descriptor("one", 1, 100), Box::pin(async { Ok(vec![1]) })),
-        ];
+        let tasks: Vec<(ProviderDescriptor, ProviderFuture<u8>)> =
+            vec![(descriptor("one", 1, 100), Box::pin(async { Ok(vec![1]) }))];
         assert_eq!(run_bounded(tasks, 0).await[0].items, vec![1]);
     }
 }

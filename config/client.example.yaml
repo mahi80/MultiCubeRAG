@@ -1,0 +1,94 @@
+# Example client config. One file per client; CubeRAG re-reads it every
+# MULTICUBERAG_CONFIG_RELOAD_SECONDS (default 300), so routing and filter changes
+# need no code change or redeploy. An invalid file is ignored and the last valid one stays live.
+#
+# All indexes live on one Azure AI Search service (endpoint + identity come from the
+# environment, never from this file). Index names below are placeholders.
+client_id: example-client
+
+defaults:
+  candidates_per_index: 20   # top N per index (BM25 + vector hybrid)
+  final_top_k: 10            # chunks returned after Cohere
+  rerank_pool_cap: 150       # max merged chunks sent to Cohere
+
+# Field mapping follows the techdocs index schema (sc_* metadata, chunk_id, content...).
+indexes:
+  - id: designcenter
+    azure_index: <designcenter-techdocs-index>
+    product: Designcenter
+    release: "*"                 # one index holds several releases
+    release_filter: true         # filter primary search by requested release
+    fields: &techdocs_fields
+      chunk_id: chunk_id
+      content: content
+      title: title
+      url: url
+      book_title: book_title
+      release: sc_release_version   # `release` is not filterable in the index; this one is
+      language: language
+      vector: embedding
+    filterable_fields: &techdocs_filterable
+      [book_id, book_title, sc_product_line, sc_product_line_id, sc_release_version,
+       sc_release_version_id, access, language, data_source, chapter_title, title,
+       topic_type, topic_id, url, application, taskEnvironment, addonApplications,
+       toggleApplications, command_context, hierarchy, chunk_id, data_type]
+    collection_fields: &techdocs_collections
+      [application, taskEnvironment, addonApplications, toggleApplications]
+
+  - id: nx
+    azure_index: <nx-techdocs-index>
+    product: NX
+    release: "*"
+    release_filter: true
+    fields: *techdocs_fields
+    filterable_fields: *techdocs_filterable
+    collection_fields: *techdocs_collections
+
+  - id: teamcenter
+    azure_index: <teamcenter-techdocs-index>
+    product: Teamcenter
+    release: "*"
+    release_filter: true
+    fields: *techdocs_fields
+    filterable_fields: *techdocs_filterable
+    collection_fields: *techdocs_collections
+
+  - id: sxa
+    azure_index: <sxa-index>
+    product: SXA
+    release: "*"
+    fields: { chunk_id: chunk_id, content: content, title: title, url: url, book_title: book_title }
+    filterable_fields: [book_title]
+
+  - id: kb
+    azure_index: <kb-articles-index>
+    product: KB
+    release: "*"
+    fields: { chunk_id: chunk_id, content: content, title: title, url: url, book_title: book_title }
+    filterable_fields: [book_title]
+
+  - id: polarion
+    azure_index: <polarion-index>
+    product: Polarion
+    release: "*"
+    fields: { chunk_id: chunk_id, content: content, title: title, url: url }
+
+  - id: opcenter
+    azure_index: <opcenter-index>
+    product: Opcenter
+    release: "*"
+    fields: { chunk_id: chunk_id, content: content, title: title, url: url }
+
+# Only products that need more than their own index get a rule (e.g. 10 of 50).
+# A release-specific rule wins over a product-wide one.
+routing:
+  - product: Designcenter
+    additional_indexes: [nx, sxa, kb, polarion, opcenter]
+
+# Client default include/exclude filters. scope: index (default, needs `index`) or all.
+# Exclude beats include; a request can narrow these but never re-include an excluded value.
+filters:
+  - scope: index
+    index: kb
+    field: book_title
+    exclude: ["<retired book title>"]

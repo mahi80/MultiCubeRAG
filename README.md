@@ -20,13 +20,13 @@ From the repository root:
 cargo run -p multicube-api
 ```
 
-The server defaults to `127.0.0.1:8081` and loads `config/catalog.example.yaml`. The example catalog is intentionally disabled-by-default and contains no real endpoint URLs or credentials.
+The server defaults to `127.0.0.1:8081` and loads `config/client.example.yaml`, re-reading it every `MULTICUBERAG_CONFIG_RELOAD_SECONDS` (default 300). The example uses placeholder index names and holds no URLs or credentials. See [client config](docs/CLIENT-CONFIG.md).
 
 PowerShell:
 
 ```powershell
 $env:MULTICUBERAG_BIND = "127.0.0.1:8081"
-$env:MULTICUBERAG_CATALOG_PATH = "config/catalog.example.yaml"
+$env:MULTICUBERAG_CLIENT_CONFIG = "config/client.example.yaml"
 cargo run -p multicube-api
 ```
 
@@ -35,14 +35,16 @@ cargo run -p multicube-api
 ```bash
 curl -X POST http://127.0.0.1:8081/api/plan \
   -H "content-type: application/json" \
-  -d '{"query":"NX modeling workflow","product":"NX","release":"2612","top_k":8}'
+  -d '{"query":"procurement in BOM","product":"Designcenter","release":"2612","top_k":10,
+       "filters":[{"field":"book_title","exclude":["Old Guide"],"index":"kb"}]}'
 ```
 
 ## Test
 
 ```bash
 cargo fmt --all -- --check
+cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace --all-targets
 ```
 
-See [Siemens PLM catalog example](config/catalog.example.yaml), [shared Azure AI Search service topology](docs/SHARED-SEARCH-SERVICE.md), and [provider execution/security contract](docs/PROVIDER-EXECUTION.md), and the architecture/implementation documentation for source ownership and retrieval contracts.
+See [client config](docs/CLIENT-CONFIG.md) and [example](config/client.example.yaml), [shared Azure AI Search service topology](docs/SHARED-SEARCH-SERVICE.md), and [provider execution/security contract](docs/PROVIDER-EXECUTION.md), and the architecture/implementation documentation for source ownership and retrieval contracts.

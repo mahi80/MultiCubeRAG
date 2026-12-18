@@ -5,52 +5,60 @@ use axum::{
     routing::{get, post},
     Json, Router,
 };
-use multicube_core::{plan_query, Catalog, QueryRequest, RetrievalPlan};
-use serde::{Deserialize, Serialize};
+use multicube_core::{plan_query, ClientConfig, PlanError, QueryRequest, RetrievalPlan};
+use serde::Serialize;
 use serde_json::{json, Value};
-use std::sync::Arc;
+use std::sync::{Arc, RwLock};
 
+/// Shared, swappable client config. A reload replaces the Arc; in-flight requests keep theirs.
 #[derive(Clone)]
 pub struct AppState {
-    pub catalog: Arc<Catalog>,
+    pub config: Arc<RwLock<Arc<ClientConfig>>>,
+}
+
+impl AppState {
+    pub fn new(config: ClientConfig) -> Self {
+        Self {
+            config: Arc::new(RwLock::new(Arc::new(config))),
+        }
+    }
+
+    pub fn current(&self) -> Arc<ClientConfig> {
+        self.config.read().expect("config lock poisoned").clone()
+    }
+
+    pub fn replace(&self, config: ClientConfig) {
+        *self.config.write().expect("config lock poisoned") = Arc::new(config);
+    }
 }
 
 #[derive(Debug, Serialize)]
 pub struct ApiError {
-    pub error: String,
+    #[serde(skip)]
+    pub status: StatusCode,
+    pub error: &'static str,
     pub detail: String,
 }
 
 impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
-        (StatusCode::BAD_REQUEST, Json(self)).into_response()
+        (self.status, Json(self)).into_response()
     }
 }
 
-#[derive(Debug, Deserialize)]
-pub struct PlanRequest {
-    pub query: String,
-    #[serde(default)]
-    pub product: Option<String>,
-    #[serde(default)]
-    pub release: Option<String>,
-    #[serde(default)]
-    pub top_k: Option<usize>,
-    #[serde(default)]
-    pub compare_releases: bool,
-    #[serde(default)]
-    pub include_patches: bool,
-}
-
-impl From<PlanRequest> for QueryRequest {
-    fn from(value: PlanRequest) -> Self {
-        Self {
-            query: value.query,
-            product: value.product,
-            release: value.release,
-            top_k: value.top_k,
-            compare_releases: value.compare_releases,
-            include_patches: value.include_patches,
+impl From<PlanError> for ApiError {
+    fn from(e: PlanError) -> Self {
+        match e {
+            PlanError::InvalidRequest(detail) => ApiError {
+                status: StatusCode::BAD_REQUEST,
+                error: "invalid_request",
+                detail,
+            },
+            PlanError::NotConfigured(detail) => ApiError {
+                status: StatusCode::NOT_FOUND,
+                error: "not_configured",
+                detail,
+            },
         }
     }
 }
@@ -82,53 +90,41 @@ async fn health() -> Json<Value> {
 }
 
 async fn ready(State(state): State<AppState>) -> Json<Value> {
+    let config = state.current();
     Json(json!({
         "status": "ready",
         "service": "multicuberag-api",
-        "catalog_indexes": state.catalog.indexes.len()
+        "client_id": config.client_id,
+        "indexes": config.indexes.len(),
+        "routing_rules": config.routing.len()
     }))
 }
 
 async fn plan(
     State(state): State<AppState>,
-    Json(request): Json<PlanRequest>,
+    Json(request): Json<QueryRequest>,
 ) -> Result<Json<PlanResponse>, ApiError> {
-    execute_plan(state, request)
+    execute_plan(&state, &request)
 }
 
 async fn query(
     State(state): State<AppState>,
-    Json(request): Json<PlanRequest>,
+    Json(request): Json<QueryRequest>,
 ) -> Result<Json<PlanResponse>, ApiError> {
-    // Retrieval execution is deliberately not represented as complete yet.
-    // Provider fan-out is added in a later milestone; this endpoint reports
-    // planning status honestly and never fabricates empty successful results.
-    execute_plan(state, request)
+    // Retrieval is not wired yet (next step: Azure Search adapter + Cohere).
+    // Report planning honestly; never fabricate empty successful results.
+    execute_plan(&state, &request)
 }
 
-fn execute_plan(state: AppState, request: PlanRequest) -> Result<Json<PlanResponse>, ApiError> {
-    if request.query.trim().is_empty() {
-        return Err(ApiError {
-            error: "invalid_request".into(),
-            detail: "query must contain non-whitespace text".into(),
-        });
-    }
-    if request.top_k == Some(0) || request.top_k.unwrap_or(8) > 100 {
-        return Err(ApiError {
-            error: "invalid_request".into(),
-            detail: "top_k must be between 1 and 100".into(),
-        });
-    }
-
-    let query_request: QueryRequest = request.into();
-    let plan = plan_query(&state.catalog, &query_request);
+fn execute_plan(state: &AppState, request: &QueryRequest) -> Result<Json<PlanResponse>, ApiError> {
+    let config = state.current();
+    let plan = plan_query(&config, request)?;
     let selected_source_count = plan.selected_indexes.len();
-
     Ok(Json(PlanResponse {
         plan,
         execution: ExecutionStatus {
             status: "planned_only",
-            detail: "Retrieval providers are not wired yet; no document or graph sources were queried.",
+            detail: "Azure Search and reranking are not wired yet; no index was queried.",
             selected_source_count,
         },
     }))
@@ -137,103 +133,126 @@ fn execute_plan(state: AppState, request: PlanRequest) -> Result<Json<PlanRespon
 #[cfg(test)]
 mod tests {
     use super::*;
-    use axum::{body::{to_bytes, Body}, http::{Request, StatusCode}};
+    use axum::{
+        body::{to_bytes, Body},
+        http::Request,
+    };
     use tower::ServiceExt;
 
-    fn test_state() -> AppState {
-        let yaml = r#"
-defaults:
-  candidates_per_index: 10
-  final_top_k: 5
-  cross_index_rrf_k: 60
+    const YAML: &str = r#"
+client_id: test
 indexes:
-  - name: nx-2612
-    product: NX
-    release: "2612"
-    kind: base
-    enabled: true
-    priority: 10
-    aliases: ["NX", "NX CAD"]
-    routing_keywords: ["modeling"]
-    fields:
-      id: chunk_id
-      text: content
-      title: title
-      url: url
-      product: product
-      release: release
-      vector: embedding
-    vector_query: true
-  - name: teamcenter-wildcard
+  - id: designcenter
+    azure_index: dc-index
+    product: Designcenter
+    release: "*"
+    fields: { chunk_id: chunk_id, content: content }
+  - id: kb
+    azure_index: kb-index
+    product: KB
+    release: "*"
+    fields: { chunk_id: chunk_id, content: content }
+  - id: teamcenter
+    azure_index: tc-index
     product: Teamcenter
     release: "*"
-    kind: base
-    enabled: true
-    priority: 5
-    aliases: ["TC"]
-    routing_keywords: ["BOM"]
-    fields:
-      id: chunk_id
-      text: content
-    vector_query: false
+    fields: { chunk_id: chunk_id, content: content }
+routing:
+  - product: Designcenter
+    additional_indexes: [kb]
 "#;
-        let catalog: Catalog = serde_yaml::from_str(yaml).unwrap();
-        catalog.validate().unwrap();
-        AppState { catalog: Arc::new(catalog) }
+
+    fn state() -> AppState {
+        AppState::new(ClientConfig::from_yaml(YAML).unwrap())
+    }
+
+    async fn post(state: AppState, uri: &str, body: &str) -> (StatusCode, Value) {
+        let response = build_router(state)
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri(uri)
+                    .header("content-type", "application/json")
+                    .body(Body::from(body.to_string()))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        let status = response.status();
+        let bytes = to_bytes(response.into_body(), 1024 * 1024).await.unwrap();
+        (
+            status,
+            serde_json::from_slice(&bytes).unwrap_or(Value::Null),
+        )
     }
 
     #[tokio::test]
     async fn health_is_live() {
-        let response = build_router(test_state()).oneshot(
-            Request::builder().uri("/health").body(Body::empty()).unwrap()
-        ).await.unwrap();
+        let response = build_router(state())
+            .oneshot(
+                Request::builder()
+                    .uri("/health")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
         assert_eq!(response.status(), StatusCode::OK);
     }
 
     #[tokio::test]
-    async fn plan_returns_configured_product_release() {
-        let response = build_router(test_state()).oneshot(
-            Request::builder()
-                .method("POST")
-                .uri("/api/plan")
-                .header("content-type", "application/json")
-                .body(Body::from(r#"{"query":"NX modeling workflow","product":"NX","release":"2612"}"#))
-                .unwrap()
-        ).await.unwrap();
-        assert_eq!(response.status(), StatusCode::OK);
-        let body = to_bytes(response.into_body(), 1024 * 1024).await.unwrap();
-        let value: Value = serde_json::from_slice(&body).unwrap();
-        assert_eq!(value["plan"]["selected_indexes"][0]["name"], "nx-2612");
-        assert_eq!(value["execution"]["status"], "planned_only");
+    async fn plan_includes_client_additional_indexes() {
+        let (status, body) = post(
+            state(),
+            "/api/plan",
+            r#"{"query":"BOM procurement","product":"Designcenter","release":"2612"}"#,
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(body["plan"]["selected_indexes"][0]["id"], "designcenter");
+        assert_eq!(body["plan"]["selected_indexes"][1]["id"], "kb");
+        assert_eq!(body["execution"]["status"], "planned_only");
     }
 
     #[tokio::test]
-    async fn query_does_not_claim_retrieval_success() {
-        let response = build_router(test_state()).oneshot(
-            Request::builder()
-                .method("POST")
-                .uri("/api/query")
-                .header("content-type", "application/json")
-                .body(Body::from(r#"{"query":"Find BOM","product":"Teamcenter"}"#))
-                .unwrap()
-        ).await.unwrap();
-        assert_eq!(response.status(), StatusCode::OK);
-        let body = to_bytes(response.into_body(), 1024 * 1024).await.unwrap();
-        let value: Value = serde_json::from_slice(&body).unwrap();
-        assert_eq!(value["execution"]["status"], "planned_only");
-        assert_eq!(value["execution"]["selected_source_count"], 1);
+    async fn unknown_product_is_404() {
+        let (status, body) = post(
+            state(),
+            "/api/query",
+            r#"{"query":"x","product":"Opcenter"}"#,
+        )
+        .await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+        assert_eq!(body["error"], "not_configured");
     }
 
     #[tokio::test]
-    async fn blank_query_is_rejected() {
-        let response = build_router(test_state()).oneshot(
-            Request::builder()
-                .method("POST")
-                .uri("/api/query")
-                .header("content-type", "application/json")
-                .body(Body::from(r#"{"query":"   "}"#))
-                .unwrap()
-        ).await.unwrap();
-        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+    async fn blank_query_is_400() {
+        let (status, _) = post(
+            state(),
+            "/api/query",
+            r#"{"query":"   ","product":"Teamcenter"}"#,
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+    }
+
+    #[tokio::test]
+    async fn config_reload_changes_routing_without_restart() {
+        let state = state();
+        state.replace(
+            ClientConfig::from_yaml(&YAML.replace(
+                "additional_indexes: [kb]",
+                "additional_indexes: [kb, teamcenter]",
+            ))
+            .unwrap(),
+        );
+        let (_, body) = post(
+            state,
+            "/api/plan",
+            r#"{"query":"x","product":"Designcenter"}"#,
+        )
+        .await;
+        assert_eq!(body["plan"]["selected_indexes"][2]["id"], "teamcenter");
     }
 }

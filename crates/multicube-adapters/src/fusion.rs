@@ -3,10 +3,16 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 fn stable_key(hit: &SearchHit) -> (String, String, String) {
     if hit.chunk_id.is_empty() || hit.document_id.is_none() {
-        (hit.endpoint_id.clone(), String::new(), format!("rank:{}", hit.source_rank))
+        (
+            hit.endpoint_id.clone(),
+            String::new(),
+            format!("rank:{}", hit.source_rank),
+        )
     } else {
         (
-            hit.source_id.clone().unwrap_or_else(|| hit.index_name.clone()),
+            hit.source_id
+                .clone()
+                .unwrap_or_else(|| hit.index_name.clone()),
             hit.document_id.clone().unwrap_or_default(),
             hit.chunk_id.clone(),
         )
@@ -46,7 +52,11 @@ pub fn fuse_ranked_lists(lists: Vec<Vec<SearchHit>>, rrf_k: usize) -> Vec<Search
             if hit.endpoint_id.is_empty() {
                 hit.endpoint_id = hit.index_name.clone();
             }
-            let rank = if hit.source_rank > 0 { hit.source_rank } else { position + 1 };
+            let rank = if hit.source_rank > 0 {
+                hit.source_rank
+            } else {
+                position + 1
+            };
             hit.source_rank = rank;
             let endpoint_id = hit.endpoint_id.clone();
             let key = stable_key(&hit);
@@ -54,7 +64,9 @@ pub fn fuse_ranked_lists(lists: Vec<Vec<SearchHit>>, rrf_k: usize) -> Vec<Search
 
             match merged.get_mut(&key) {
                 Some(existing) => {
-                    if let Some(previous) = existing.source_references.iter_mut()
+                    if let Some(previous) = existing
+                        .source_references
+                        .iter_mut()
                         .find(|source| source.endpoint_id == endpoint_id)
                     {
                         if rank < previous.source_rank {
@@ -64,7 +76,8 @@ pub fn fuse_ranked_lists(lists: Vec<Vec<SearchHit>>, rrf_k: usize) -> Vec<Search
                         existing.source_references.push(reference);
                     }
                     existing.source_references.sort_by(|a, b| {
-                        a.endpoint_priority.cmp(&b.endpoint_priority)
+                        a.endpoint_priority
+                            .cmp(&b.endpoint_priority)
                             .then(a.endpoint_id.cmp(&b.endpoint_id))
                             .then(a.source_rank.cmp(&b.source_rank))
                     });
@@ -101,17 +114,20 @@ pub fn fuse_ranked_lists(lists: Vec<Vec<SearchHit>>, rrf_k: usize) -> Vec<Search
     for hit in &mut values {
         let mut rank_by_endpoint: BTreeMap<&str, usize> = BTreeMap::new();
         for source in &hit.source_references {
-            rank_by_endpoint.entry(source.endpoint_id.as_str())
+            rank_by_endpoint
+                .entry(source.endpoint_id.as_str())
                 .and_modify(|rank| *rank = (*rank).min(source.source_rank))
                 .or_insert(source.source_rank);
         }
-        hit.cross_index_rrf_score = rank_by_endpoint.values()
+        hit.cross_index_rrf_score = rank_by_endpoint
+            .values()
             .map(|rank| 1.0 / (rrf_k as f64 + *rank as f64))
             .sum();
     }
 
     values.sort_by(|a, b| {
-        b.cross_index_rrf_score.total_cmp(&a.cross_index_rrf_score)
+        b.cross_index_rrf_score
+            .total_cmp(&a.cross_index_rrf_score)
             .then(a.endpoint_priority.cmp(&b.endpoint_priority))
             .then(a.source_rank.cmp(&b.source_rank))
             .then(stable_key(a).cmp(&stable_key(b)))
@@ -129,13 +145,13 @@ pub fn select_source_aware(fused: &[SearchHit], final_top_k: usize) -> Vec<Searc
     let mut endpoints: BTreeMap<String, i32> = BTreeMap::new();
     for hit in fused {
         for source in &hit.source_references {
-            endpoints.entry(source.endpoint_id.clone())
+            endpoints
+                .entry(source.endpoint_id.clone())
                 .and_modify(|priority| *priority = (*priority).min(source.endpoint_priority))
                 .or_insert(source.endpoint_priority);
         }
     }
-    let mut ordered_endpoints: Vec<(String, i32)> = endpoints.into_iter()
-        .map(|(id, priority)| (id, priority)).collect();
+    let mut ordered_endpoints: Vec<(String, i32)> = endpoints.into_iter().collect();
     ordered_endpoints.sort_by(|a, b| a.1.cmp(&b.1).then(a.0.cmp(&b.0)));
 
     let mut selected = Vec::new();
@@ -144,10 +160,16 @@ pub fn select_source_aware(fused: &[SearchHit], final_top_k: usize) -> Vec<Searc
 
     // Pass 1: one best candidate from each eligible endpoint, in configured priority order.
     for (endpoint_id, _) in &ordered_endpoints {
-        if selected.len() >= final_top_k { break; }
-        if represented.contains(endpoint_id) { continue; }
+        if selected.len() >= final_top_k {
+            break;
+        }
+        if represented.contains(endpoint_id) {
+            continue;
+        }
         if let Some(hit) = fused.iter().find(|hit| {
-            hit.source_references.iter().any(|s| &s.endpoint_id == endpoint_id)
+            hit.source_references
+                .iter()
+                .any(|s| &s.endpoint_id == endpoint_id)
                 && !selected_keys.contains(&stable_key(hit))
         }) {
             let key = stable_key(hit);
@@ -161,7 +183,9 @@ pub fn select_source_aware(fused: &[SearchHit], final_top_k: usize) -> Vec<Searc
 
     // Pass 2: fill remaining slots using the fused ranking.
     for hit in fused {
-        if selected.len() >= final_top_k { break; }
+        if selected.len() >= final_top_k {
+            break;
+        }
         if selected_keys.insert(stable_key(hit)) {
             for source in &hit.source_references {
                 represented.insert(source.endpoint_id.clone());
@@ -213,17 +237,24 @@ mod tests {
 
     #[test]
     fn retains_all_candidates_then_covers_sources_before_filling() {
-        let lists: Vec<Vec<SearchHit>> = (0..5).map(|source| {
-            let endpoint = format!("endpoint-{source}");
-            (1..=20).map(|rank| hit(&endpoint, &endpoint, rank, rank, source)).collect()
-        }).collect();
+        let lists: Vec<Vec<SearchHit>> = (0..5)
+            .map(|source| {
+                let endpoint = format!("endpoint-{source}");
+                (1..=20)
+                    .map(|rank| hit(&endpoint, &endpoint, rank, rank, source))
+                    .collect()
+            })
+            .collect();
         let fused = fuse_ranked_lists(lists, 60);
         assert_eq!(fused.len(), 100);
         let selected = select_source_aware(&fused, 8);
         assert_eq!(selected.len(), 8);
         for source in 0..5 {
             let endpoint = format!("endpoint-{source}");
-            assert!(selected.iter().any(|h| h.source_references.iter().any(|r| r.endpoint_id == endpoint)));
+            assert!(selected.iter().any(|h| h
+                .source_references
+                .iter()
+                .any(|r| r.endpoint_id == endpoint)));
         }
     }
 
@@ -234,8 +265,14 @@ mod tests {
         let fused = fuse_ranked_lists(vec![vec![a], vec![b]], 60);
         assert_eq!(fused.len(), 1);
         assert_eq!(fused[0].source_references.len(), 2);
-        assert!(fused[0].source_references.iter().any(|r| r.original_content.contains("endpoint-a")));
-        assert!(fused[0].source_references.iter().any(|r| r.original_content.contains("endpoint-b")));
+        assert!(fused[0]
+            .source_references
+            .iter()
+            .any(|r| r.original_content.contains("endpoint-a")));
+        assert!(fused[0]
+            .source_references
+            .iter()
+            .any(|r| r.original_content.contains("endpoint-b")));
     }
 
     #[test]
