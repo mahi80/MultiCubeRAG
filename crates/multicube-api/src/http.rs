@@ -23,7 +23,7 @@ pub struct ApiError {
 
 impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
-        (StatusCode::INTERNAL_SERVER_ERROR, Json(self)).into_response()
+        (StatusCode::BAD_REQUEST, Json(self)).into_response()
     }
 }
 
@@ -234,6 +234,6 @@ indexes:
                 .body(Body::from(r#"{"query":"   "}"#))
                 .unwrap()
         ).await.unwrap();
-        assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
     }
 }
