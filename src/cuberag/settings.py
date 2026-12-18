@@ -40,6 +40,11 @@ class Settings:
     cohere_rerank_model: str = "rerank-v3.5"
     cohere_timeout_seconds: float = 15.0
 
+    # GraphBuilder (ontology). Bearer token, or an Entra scope when GraphBuilder runs with OIDC.
+    graphbuilder_url: str | None = None
+    graphbuilder_token: str | None = None
+    graphbuilder_entra_scope: str | None = None
+
     @classmethod
     def from_env(cls) -> Settings:
         dims = _env("AZURE_OPENAI_EMBEDDING_DIMENSIONS")
@@ -59,4 +64,7 @@ class Settings:
             cohere_rerank_path=_env("COHERE_RERANK_PATH", cls.cohere_rerank_path) or cls.cohere_rerank_path,
             cohere_rerank_model=_env("COHERE_RERANK_MODEL", cls.cohere_rerank_model) or cls.cohere_rerank_model,
             cohere_timeout_seconds=float(_env("COHERE_TIMEOUT_SECONDS", "15") or 15),
+            graphbuilder_url=_env("GRAPHBUILDER_URL"),
+            graphbuilder_token=_env("GRAPHBUILDER_TOKEN"),
+            graphbuilder_entra_scope=_env("GRAPHBUILDER_ENTRA_SCOPE"),
         )

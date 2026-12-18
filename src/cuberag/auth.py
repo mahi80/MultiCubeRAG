@@ -50,5 +50,13 @@ class EntraAuth:
         return {"Authorization": f"Bearer {self._token}"}
 
 
+class BearerAuth:
+    def __init__(self, token: str) -> None:
+        self._token = token
+
+    async def headers(self) -> dict[str, str]:
+        return {"Authorization": f"Bearer {self._token}"}
+
+
 def azure_auth(api_key: str | None, scope: str) -> HeaderProvider:
     return ApiKeyAuth(api_key) if api_key else EntraAuth(scope)

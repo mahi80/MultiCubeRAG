@@ -10,8 +10,8 @@ import httpx
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
-from .auth import COGNITIVE_SCOPE, SEARCH_SCOPE, azure_auth
-from .clients import AzureOpenAIEmbedder, AzureSearchClient, CohereReranker
+from .auth import COGNITIVE_SCOPE, SEARCH_SCOPE, BearerAuth, EntraAuth, azure_auth
+from .clients import AzureOpenAIEmbedder, AzureSearchClient, CohereReranker, GraphBuilderClient
 from .config import ClientConfig, ConfigHolder
 from .models import QueryRequest, QueryResponse, RetrievalPlan
 from .planner import PlanError
@@ -49,7 +49,15 @@ def build_service(settings: Settings, http: httpx.AsyncClient) -> CubeRAG:
             settings.cohere_rerank_path,
             settings.cohere_timeout_seconds,
         )
-    return CubeRAG(holder, searcher, embedder, reranker)
+    graph = None
+    if settings.graphbuilder_url:
+        auth = None
+        if settings.graphbuilder_token:
+            auth = BearerAuth(settings.graphbuilder_token)
+        elif settings.graphbuilder_entra_scope:
+            auth = EntraAuth(settings.graphbuilder_entra_scope)
+        graph = GraphBuilderClient(http, settings.graphbuilder_url, auth)
+    return CubeRAG(holder, searcher, embedder, reranker, graph)
 
 
 def create_app(service: CubeRAG | None = None, settings: Settings | None = None) -> FastAPI:
@@ -98,6 +106,7 @@ def create_app(service: CubeRAG | None = None, settings: Settings | None = None)
             "search_configured": s.searcher is not None,
             "embedding_configured": s.embedder is not None,
             "rerank_configured": s.reranker is not None,
+            "graph_configured": s.graph is not None and cfg.graph.enabled,
         }
         ok = s.searcher is not None
         body["status"] = "ready" if ok else "not_ready"

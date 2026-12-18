@@ -92,7 +92,47 @@ class Chunk(BaseModel):
     search_score: float | None = None  # native Azure score, never compared across indexes
     rrf_score: float = 0.0  # used only to cap the pool sent to the reranker
     rerank_score: float | None = None
-    found_by: list[str] = Field(default_factory=lambda: ["index"])  # "index", later "graph"
+    found_by: list[str] = Field(default_factory=lambda: ["index"])  # "index" and/or "graph"
+    graph_rank: int | None = None  # position in the graph's chunk list, when found by the graph
+    graph_facts: list[str] = Field(default_factory=list)  # ids of facts this chunk supports
+
+
+class GraphFact(BaseModel):
+    id: str
+    workspace: str
+    text: str
+    relation: str
+    source: str
+    target: str
+    confidence: float
+    applies_to: list[str] = Field(default_factory=list)
+
+
+class GraphStatus(StrEnum):
+    COMPLETED = "completed"
+    PARTIAL = "partial"
+    FAILED = "failed"
+    NOT_CONFIGURED = "not_configured"
+    DISABLED = "disabled"
+    NO_GRAPH_INDEXES = "no_graph_indexes"
+
+
+class GraphWorkspaceExecution(BaseModel):
+    workspace: str
+    status: SourceStatus
+    chunks: int = 0
+    facts: int = 0
+    elapsed_ms: int = 0
+    error_kind: str | None = None
+
+
+class GraphExecution(BaseModel):
+    status: GraphStatus
+    workspaces: list[GraphWorkspaceExecution] = Field(default_factory=list)
+    chunk_refs: int = 0
+    dropped_not_routed: int = 0  # chunk is in an index this request does not search
+    dropped_by_filter: int = 0  # Azure did not return it under the plan's filters (excluded book, release...)
+    hydrated: int = 0
 
 
 class RerankStatus(StrEnum):
@@ -106,6 +146,8 @@ class QueryResponse(BaseModel):
     sources: list[SourceExecution]
     candidates_retrieved: int
     rerank: RerankStatus
+    graph: GraphExecution
     results: list[Chunk]
+    facts: list[GraphFact] = Field(default_factory=list)  # only facts supporting returned chunks
     warnings: list[str] = Field(default_factory=list)
     debug: dict[str, Any] = Field(default_factory=dict)

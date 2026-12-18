@@ -137,3 +137,41 @@ class CohereReranker:
         if any(not 0 <= i < len(documents) for i, _ in ranked):
             raise UpstreamError("invalid_response")
         return ranked
+
+
+class NoAuth:
+    async def headers(self) -> dict[str, str]:
+        return {}
+
+
+class GraphBuilderClient:
+    """Calls GraphBuilder's graph-only endpoint. It never searches the document indexes itself;
+    it returns approved facts and the ids of the chunks that support them."""
+
+    def __init__(self, http: httpx.AsyncClient, base_url: str, auth: HeaderProvider | None = None) -> None:
+        self._http = http
+        self._base = base_url.rstrip("/")
+        self._auth = auth or NoAuth()
+
+    async def graph_retrieve(self, workspace: str, body: dict[str, Any], timeout: float) -> dict[str, Any]:
+        try:
+            r = await self._http.post(
+                f"{self._base}/api/workspaces/{workspace}/graph/retrieve",
+                json=body,
+                headers=await self._auth.headers(),
+                timeout=timeout,
+            )
+        except httpx.TimeoutException as exc:
+            raise UpstreamError("timeout") from exc
+        except httpx.HTTPError as exc:
+            raise UpstreamError("network") from exc
+        if r.status_code == 404:
+            raise UpstreamError("workspace_or_route_not_found")
+        _raise_for(r)
+        try:
+            data = r.json()
+            if not isinstance(data.get("chunks"), list) or not isinstance(data.get("facts"), list):
+                raise TypeError
+            return data
+        except (ValueError, TypeError, AttributeError) as exc:
+            raise UpstreamError("invalid_response") from exc

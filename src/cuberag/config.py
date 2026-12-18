@@ -57,6 +57,14 @@ class IndexDef(BaseModel):
     collection_fields: list[str] = Field(default_factory=list)
     # Multi-release index: filter the PRIMARY search by the requested release.
     release_filter: bool = False
+    # Ontology: GraphBuilder workspace holding this index's graph, and the GraphBuilder
+    # source name for it (rag-sources `name`; defaults to azure_index). None = not in the graph.
+    graph_workspace: str | None = None
+    graph_source: str | None = None
+
+    @property
+    def graph_source_name(self) -> str:
+        return self.graph_source or self.azure_index
 
     def select_fields(self) -> list[str]:
         f = self.fields
@@ -85,12 +93,24 @@ class FilterRule(BaseModel):
     exclude: list[str] = Field(default_factory=list)
 
 
+class GraphSettings(BaseModel):
+    """Graph-only retrieval through GraphBuilder (approved facts -> supporting chunk ids)."""
+
+    enabled: bool = True
+    hops: int = Field(default=2, ge=1, le=2)
+    k_entities: int = Field(default=8, ge=1, le=50)
+    max_facts: int = Field(default=40, ge=1, le=200)
+    max_chunks: int = Field(default=30, ge=1, le=50)
+    timeout_seconds: float = Field(default=10.0, gt=0, le=60)
+
+
 class ClientConfig(BaseModel):
     client_id: str
     defaults: RetrievalDefaults = Field(default_factory=RetrievalDefaults)
     indexes: list[IndexDef]
     routing: list[RoutingRule] = Field(default_factory=list)
     filters: list[FilterRule] = Field(default_factory=list)
+    graph: GraphSettings = Field(default_factory=GraphSettings)
 
     def index(self, index_id: str) -> IndexDef | None:
         return next((i for i in self.indexes if i.id == index_id), None)
@@ -120,6 +140,16 @@ class ClientConfig(BaseModel):
                 if key in product_releases:
                     raise ValueError(f"two enabled indexes for product {idx.product} release {idx.release}")
                 product_releases.add(key)
+
+        graph_keys: set[tuple[str, str]] = set()
+        for idx in self.indexes:
+            if idx.graph_source and not idx.graph_workspace:
+                raise ValueError(f"index {idx.id} sets graph_source without graph_workspace")
+            if idx.graph_workspace:
+                key = (idx.graph_workspace, idx.graph_source_name)
+                if key in graph_keys:
+                    raise ValueError(f"two indexes map to graph source {key[1]} in workspace {key[0]}")
+                graph_keys.add(key)
 
         rule_keys: set[tuple[str, str | None]] = set()
         for rule in self.routing:

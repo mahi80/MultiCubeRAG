@@ -18,6 +18,8 @@ indexes:
     product: Designcenter
     release: "*"                 # one index holds several releases
     release_filter: true         # filter primary search by requested release
+    graph_workspace: siemens-engineering   # GraphBuilder workspace with this index's ontology
+    graph_source: designcenter-docs        # GraphBuilder rag-sources `name` (default: azure_index)
     fields: &techdocs_fields
       chunk_id: chunk_id
       content: content
@@ -40,6 +42,8 @@ indexes:
     product: NX
     release: "*"
     release_filter: true
+    graph_workspace: siemens-engineering
+    graph_source: nx-docs
     fields: *techdocs_fields
     filterable_fields: *techdocs_filterable
     collection_fields: *techdocs_collections
@@ -92,3 +96,14 @@ filters:
     index: kb
     field: book_title
     exclude: ["<retired book title>"]
+
+# Ontology path (GraphBuilder graph-only retrieval). Indexes without graph_workspace are not in the graph.
+# CubeRAG calls each distinct workspace once, unscoped, then fetches the returned chunk ids from Azure
+# under each index's own plan filter, so routing, release and include/exclude rules still hold.
+graph:
+  enabled: true
+  hops: 2
+  k_entities: 8
+  max_facts: 40
+  max_chunks: 30          # GraphBuilder caps this at 50
+  timeout_seconds: 10

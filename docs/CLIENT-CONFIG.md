@@ -44,6 +44,18 @@ Each selected index in the plan carries its final `odata_filter`. The same filte
 when chunk text is fetched for graph (ontology) results, so the graph can't bring excluded
 books back in.
 
+## Ontology (graph) mapping
+
+| Key | Where | Meaning |
+|---|---|---|
+| `graph_workspace` | index | GraphBuilder workspace that holds this index's ontology. Omit = index not in the graph |
+| `graph_source` | index | GraphBuilder source name for the index (`name` in its rag-sources.yaml). Default: `azure_index` |
+| `graph.*` | top level | `enabled`, `hops`, `k_entities`, `max_facts`, `max_chunks` (≤ 50), `timeout_seconds` |
+
+One workspace for the whole client and one workspace per product both work: CubeRAG calls each distinct
+workspace of the selected indexes in parallel. GraphBuilder's chunk ids must be the index's `chunk_id`
+(its `fields.id`), since CubeRAG fetches them with `search.in(chunk_id, ...)`.
+
 ## Errors
 
 | Case | HTTP |

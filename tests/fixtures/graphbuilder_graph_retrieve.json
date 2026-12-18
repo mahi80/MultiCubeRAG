@@ -1,0 +1,241 @@
+{
+ "entities": [
+  {
+   "id": "n_d6516dd69543fca21927defc",
+   "name": "HDFC Bank",
+   "class_name": "FinancialInstitution",
+   "score": 0.75,
+   "tier": 0
+  },
+  {
+   "id": "n_08c16b2f2e178959faa26ae5",
+   "name": "Reserve Bank of India",
+   "class_name": "Regulator",
+   "score": 0.246,
+   "tier": 0
+  }
+ ],
+ "facts": [
+  {
+   "id": "F1",
+   "text": "HDFC Bank (FinancialInstitution) \u2014regulatedBy\u2192 Reserve Bank of India (Regulator)",
+   "relation": "regulatedBy",
+   "source": "HDFC Bank",
+   "target": "Reserve Bank of India",
+   "confidence": 0.93,
+   "applies_to": [
+    "Bank 2406",
+    "Bank 2412"
+   ],
+   "chunks": [
+    {
+     "index": "bank-2406",
+     "chunk_id": "2406-0",
+     "url": "https://docs/2406/0",
+     "breadcrumb": "Bank docs > Regulation > Topic 0",
+     "title": "Topic 0",
+     "product": "Bank",
+     "version": "2406",
+     "facts": [],
+     "reasons": [],
+     "score": 0.0
+    },
+    {
+     "index": "bank-2412",
+     "chunk_id": "2412-0",
+     "url": "https://docs/2412/0",
+     "breadcrumb": "Bank docs > Regulation > Topic 0",
+     "title": "Topic 0",
+     "product": "Bank",
+     "version": "2412",
+     "facts": [],
+     "reasons": [],
+     "score": 0.0
+    }
+   ]
+  },
+  {
+   "id": "F2",
+   "text": "HDFC Bank (FinancialInstitution) \u2014offers\u2192 Regalia Credit Card (FinancialProduct)",
+   "relation": "offers",
+   "source": "HDFC Bank",
+   "target": "Regalia Credit Card",
+   "confidence": 0.92,
+   "applies_to": [
+    "Bank 2406",
+    "Bank 2412"
+   ],
+   "chunks": [
+    {
+     "index": "bank-2406",
+     "chunk_id": "2406-1",
+     "url": "https://docs/2406/1",
+     "breadcrumb": "Bank docs > Regulation > Topic 1",
+     "title": "Topic 1",
+     "product": "Bank",
+     "version": "2406",
+     "facts": [],
+     "reasons": [],
+     "score": 0.0
+    },
+    {
+     "index": "bank-2412",
+     "chunk_id": "2412-1",
+     "url": "https://docs/2412/1",
+     "breadcrumb": "Bank docs > Regulation > Topic 1",
+     "title": "Topic 1",
+     "product": "Bank",
+     "version": "2412",
+     "facts": [],
+     "reasons": [],
+     "score": 0.0
+    }
+   ]
+  },
+  {
+   "id": "F3",
+   "text": "Master Direction on Credit Cards (Regulation) \u2014issuedBy\u2192 Reserve Bank of India (Regulator)",
+   "relation": "issuedBy",
+   "source": "Master Direction on Credit Cards",
+   "target": "Reserve Bank of India",
+   "confidence": 0.9,
+   "applies_to": [
+    "Bank 2406"
+   ],
+   "chunks": [
+    {
+     "index": "bank-2406",
+     "chunk_id": "2406-2",
+     "url": "https://docs/2406/2",
+     "breadcrumb": "Bank docs > Regulation > Topic 2",
+     "title": "Topic 2",
+     "product": "Bank",
+     "version": "2406",
+     "facts": [],
+     "reasons": [],
+     "score": 0.0
+    }
+   ]
+  },
+  {
+   "id": "F4",
+   "text": "Master Direction on Credit Cards (Regulation) \u2014appliesTo\u2192 HDFC Bank (FinancialInstitution)",
+   "relation": "appliesTo",
+   "source": "Master Direction on Credit Cards",
+   "target": "HDFC Bank",
+   "confidence": 0.88,
+   "applies_to": [
+    "Bank 2406"
+   ],
+   "chunks": [
+    {
+     "index": "bank-2406",
+     "chunk_id": "2406-2",
+     "url": "https://docs/2406/2",
+     "breadcrumb": "Bank docs > Regulation > Topic 2",
+     "title": "Topic 2",
+     "product": "Bank",
+     "version": "2406",
+     "facts": [],
+     "reasons": [],
+     "score": 0.0
+    }
+   ]
+  }
+ ],
+ "chunks": [
+  {
+   "index": "bank-2406",
+   "chunk_id": "2406-2",
+   "url": "https://docs/2406/2",
+   "breadcrumb": "Bank docs > Regulation > Topic 2",
+   "title": "Topic 2",
+   "product": "Bank",
+   "version": "2406",
+   "facts": [
+    "F3",
+    "F4"
+   ],
+   "reasons": [
+    "graph"
+   ],
+   "score": 0.01639
+  },
+  {
+   "index": "bank-2406",
+   "chunk_id": "2406-0",
+   "url": "https://docs/2406/0",
+   "breadcrumb": "Bank docs > Regulation > Topic 0",
+   "title": "Topic 0",
+   "product": "Bank",
+   "version": "2406",
+   "facts": [
+    "F1"
+   ],
+   "reasons": [
+    "graph"
+   ],
+   "score": 0.01613
+  },
+  {
+   "index": "bank-2412",
+   "chunk_id": "2412-0",
+   "url": "https://docs/2412/0",
+   "breadcrumb": "Bank docs > Regulation > Topic 0",
+   "title": "Topic 0",
+   "product": "Bank",
+   "version": "2412",
+   "facts": [
+    "F1"
+   ],
+   "reasons": [
+    "graph"
+   ],
+   "score": 0.01587
+  },
+  {
+   "index": "bank-2406",
+   "chunk_id": "2406-1",
+   "url": "https://docs/2406/1",
+   "breadcrumb": "Bank docs > Regulation > Topic 1",
+   "title": "Topic 1",
+   "product": "Bank",
+   "version": "2406",
+   "facts": [
+    "F2"
+   ],
+   "reasons": [
+    "graph"
+   ],
+   "score": 0.01562
+  },
+  {
+   "index": "bank-2412",
+   "chunk_id": "2412-1",
+   "url": "https://docs/2412/1",
+   "breadcrumb": "Bank docs > Regulation > Topic 1",
+   "title": "Topic 1",
+   "product": "Bank",
+   "version": "2412",
+   "facts": [
+    "F2"
+   ],
+   "reasons": [
+    "graph"
+   ],
+   "score": 0.01538
+  }
+ ],
+ "prompt": "Verified facts from the knowledge graph (reviewed; cite as [F#]; prefer these over unsupported text):\n[F1] HDFC Bank (FinancialInstitution) \u2014regulatedBy\u2192 Reserve Bank of India (Regulator)  [Bank 2406; Bank 2412]\n[F2] HDFC Bank (FinancialInstitution) \u2014offers\u2192 Regalia Credit Card (FinancialProduct)  [Bank 2406; Bank 2412]\n[F3] Master Direction on Credit Cards (Regulation) \u2014issuedBy\u2192 Reserve Bank of India (Regulator)  [Bank 2406]\n[F4] Master Direction on Credit Cards (Regulation) \u2014appliesTo\u2192 HDFC Bank (FinancialInstitution)  [Bank 2406]",
+ "stats": {
+  "seeds": 2,
+  "input_chunks": 0,
+  "subgraph_nodes": 4,
+  "subgraph_edges": 4,
+  "facts": 4,
+  "related_chunks": 5,
+  "index_hits": 0,
+  "retrieval_mode": "graph_only",
+  "index_search": false
+ }
+}

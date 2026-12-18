@@ -2,13 +2,16 @@
 
 Python retrieval orchestration over Azure AI Search for the Siemens engineering assistant.
 One request (product, release, filters) is routed to the product's index plus any client-configured
-additional indexes, searched in parallel (BM25 + vector hybrid), merged, and reranked by Cohere.
+additional indexes, searched in parallel (BM25 + vector hybrid), enriched with chunks found through
+the ontology (GraphBuilder over Cosmos Gremlin), merged, and reranked by Cohere.
 
 ```
-request ──► plan (client config) ──► embed query once (Azure OpenAI)
-        ──► search selected indexes in parallel (top 20 each, OData filters)
-        ──► dedupe + rank-based RRF cap (pool ≤ 150)
-        ──► Cohere rerank ──► top_k chunks + per-index status
+request ──► plan (client config)
+        ├─► embed once (Azure OpenAI) ──► search selected indexes in parallel (top 20 each, OData filters)
+        └─► GraphBuilder graph-only (approved facts → chunk ids) ──► fetch those ids from the same
+            indexes under the same filters
+        ──► dedupe + rank-based RRF cap (pool ≤ 150; found by both = ranked higher)
+        ──► Cohere rerank ──► top_k chunks + supporting facts + per-index / graph status
 ```
 
 | Piece | Where |
@@ -18,9 +21,11 @@ request ──► plan (client config) ──► embed query once (Azure OpenAI)
 | Azure Search / Azure OpenAI / Cohere clients | `src/cuberag/clients.py` (Entra ID via `az login`/managed identity, or API key) |
 | Orchestration | `src/cuberag/service.py` |
 | API | `src/cuberag/api.py` |
+| Ontology path | `CubeRAG._graph` in `service.py`; contract test against a real GraphBuilder response in `tests/fixtures/` |
 
-**Not built yet:** the ontology path (GraphBuilder graph-only retrieval over Cosmos Gremlin → chunk IDs →
-hydrate from Azure with the same filters → into the Cohere pool). See [hybrid RAG + ontology](docs/hybrid-rag-ontology.md).
+The ontology itself is built by GraphBuilder from the index metadata and chunk text
+(`rag-sources.yaml`, synced into Cosmos Gremlin). CubeRAG needs GraphBuilder's
+`POST /api/workspaces/{ws}/graph/retrieve` (branch `feat/multicuberag-graph-retrieval`).
 
 ## Behaviour
 
@@ -30,6 +35,8 @@ hydrate from Azure with the same filters → into the Cohere pool). See [hybrid 
 - No embedding deployment configured → keyword (BM25) only, with a warning.
 - Cohere not configured or failing → results ordered by per-index rank, with `rerank` set to `not_configured` / `failed`. Nothing is silently presented as reranked.
 - Native Azure scores are never compared across indexes.
+- Graph results obey routing and filters: a graph chunk from an index this request doesn't search, or one the plan's filter rejects (excluded book, other release), is dropped and counted. Facts are returned only if they back a returned chunk.
+- GraphBuilder down or slow → index results still return; `graph.status` is `failed` / `partial` with a warning.
 
 ## Run locally
 
