@@ -1,2 +1,4 @@
-//! HTTP API wiring is intentionally a later implementation stage.
-//! The current workspace exposes the Rust domain/planner and evidence-fusion primitives.
+//! Axum HTTP API for MultiCubeRAG planning and query execution.
+mod http;
+
+pub use http::{build_router, AppState, ApiError};
