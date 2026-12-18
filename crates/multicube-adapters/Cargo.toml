@@ -8,5 +8,7 @@ license.workspace = true
 anyhow.workspace = true
 multicube-core = { path = "../multicube-core" }
 reqwest.workspace = true
+serde.workspace = true
+futures.workspace = true
 serde_json.workspace = true
 tokio.workspace = true
