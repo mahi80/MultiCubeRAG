@@ -1,5 +1,5 @@
 # Example client config. One file per client; CubeRAG re-reads it every
-# MULTICUBERAG_CONFIG_RELOAD_SECONDS (default 300), so routing and filter changes
+# CUBERAG_CONFIG_RELOAD_SECONDS (default 300), so routing and filter changes
 # need no code change or redeploy. An invalid file is ignored and the last valid one stays live.
 #
 # All indexes live on one Azure AI Search service (endpoint + identity come from the

@@ -4,7 +4,7 @@ This plan separates the repository bootstrap from actual implementation. A folde
 
 ## Stage 0 — Architecture baseline
 - [x] Inspect GraphBuilder's current documented capabilities.
-- [x] Establish repository boundary and Rust-first direction.
+- [x] Establish repository boundary (moved from Rust to Python, Dec 2026).
 - [x] Define target workspace and Siemens logical cubes.
 - [x] Document GraphBuilder and Azure AI Search integration boundaries.
 - [ ] Add Cargo workspace and CI baseline.

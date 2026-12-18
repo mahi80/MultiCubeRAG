@@ -134,7 +134,7 @@ The final context is therefore a **typed evidence bundle**, not merely a flat li
 ## Implementation sequence
 
 1. Finalize the GraphBuilder retrieval contract for approved facts, paths, provenance, status and revision filters.
-2. Implement/verify the Rust GraphBuilder adapter against that contract.
+2. Implement/verify the Python GraphBuilder adapter against that contract.
 3. Define typed graph evidence and document evidence variants in the shared domain model.
 4. Extend the planner to produce mixed plans containing RAG endpoint hops and graph query hops.
 5. Implement authorization, revision/effectivity and provenance validation for both evidence types.

@@ -1,5 +1,8 @@
 # Provider execution contract
 
+> **Superseded (Dec 2026):** this describes the earlier design where independent RAG endpoints owned retrieval and reranking. CubeRAG now queries Azure AI Search indexes directly and Cohere does the final rerank. See the [README](../README.md) and [client config](CLIENT-CONFIG.md).
+
+
 ## What is implemented
 
 `multicube-adapters::provider::run_bounded` is the shared asynchronous execution primitive for retrieval providers.

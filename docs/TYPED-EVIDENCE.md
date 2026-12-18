@@ -1,6 +1,6 @@
 # Typed evidence contract
 
-MultiCubeRAG keeps heterogeneous evidence explicit. The Rust core exposes a tagged `Evidence` enum with three variants:
+MultiCubeRAG keeps heterogeneous evidence explicit. The core will expose a tagged evidence type (ported to Python with the graph adapter) with three variants:
 
 - `document_chunk`: a normalized `SearchHit` from an independently operated RAG endpoint.
 - `graph_fact`: one governed directed relationship returned by GraphBuilder.

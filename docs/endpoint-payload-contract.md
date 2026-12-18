@@ -1,5 +1,8 @@
 # Endpoint payload and response contracts
 
+> **Superseded (Dec 2026):** this describes the earlier design where independent RAG endpoints owned retrieval and reranking. CubeRAG now queries Azure AI Search indexes directly and Cohere does the final rerank. See the [README](../README.md) and [client config](CLIENT-CONFIG.md).
+
+
 MultiCubeRAG accepts one normalized public query and translates it into a distinct JSON request for every selected RAG endpoint.
 
 ## Normalized input

@@ -1,7 +1,7 @@
 # Client config
 
 CubeRAG routing is driven by one YAML file per client ([example](../config/client.example.yaml)).
-The file is re-read every `MULTICUBERAG_CONFIG_RELOAD_SECONDS` (default 300), so a client's
+The file is re-read every `CUBERAG_CONFIG_RELOAD_SECONDS` (default 300), so a client's
 routing or filter change needs no code change or redeploy. If the new file is invalid, it is
 logged and ignored, and the last valid config stays live.
 

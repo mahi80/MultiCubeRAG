@@ -1,50 +1,65 @@
-# MultiCubeRAG
+# MultiCubeRAG (CubeRAG)
 
-**A Rust-first multi-cube retrieval and reasoning engine that combines independent RAG endpoints with governed knowledge graphs.**
+Python retrieval orchestration over Azure AI Search for the Siemens engineering assistant.
+One request (product, release, filters) is routed to the product's index plus any client-configured
+additional indexes, searched in parallel (BM25 + vector hybrid), merged, and reranked by Cohere.
 
-## Current API foundation
+```
+request ──► plan (client config) ──► embed query once (Azure OpenAI)
+        ──► search selected indexes in parallel (top 20 each, OData filters)
+        ──► dedupe + rank-based RRF cap (pool ≤ 150)
+        ──► Cohere rerank ──► top_k chunks + per-index status
+```
 
-The `multicube-api` crate now provides:
-- `GET /health` — process liveness.
-- `GET /ready` — loaded catalog status.
-- `POST /api/plan` — configuration-driven product/release source planning.
-- `POST /api/query` — currently returns an explicit `planned_only` execution state. It does not claim to have queried sources.
+| Piece | Where |
+|---|---|
+| Client config: indexes, routing rules, include/exclude filters | [`config/client.example.yaml`](config/client.example.yaml), [docs](docs/CLIENT-CONFIG.md) |
+| Routing + OData filters | `src/cuberag/planner.py` |
+| Azure Search / Azure OpenAI / Cohere clients | `src/cuberag/clients.py` (Entra ID via `az login`/managed identity, or API key) |
+| Orchestration | `src/cuberag/service.py` |
+| API | `src/cuberag/api.py` |
 
-Retrieval fan-out and provider adapters are the next implementation milestone. Until they are implemented, `/api/query` must not be interpreted as a completed RAG answer.
+**Not built yet:** the ontology path (GraphBuilder graph-only retrieval over Cosmos Gremlin → chunk IDs →
+hydrate from Azure with the same filters → into the Cohere pool). See [hybrid RAG + ontology](docs/hybrid-rag-ontology.md).
+
+## Behaviour
+
+- Product and release come from the payload; query text never selects a product. Matching is exact.
+- Products without a routing rule search only their own index.
+- One failing or slow index never sinks the query: each index reports `completed`, `failed`, `timed_out` or `unauthorized`, and a warning marks results as incomplete.
+- No embedding deployment configured → keyword (BM25) only, with a warning.
+- Cohere not configured or failing → results ordered by per-index rank, with `rerank` set to `not_configured` / `failed`. Nothing is silently presented as reranked.
+- Native Azure scores are never compared across indexes.
 
 ## Run locally
 
-From the repository root:
+```bash
+python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
+pip install -e ".[dev]"
+az login                                             # Entra ID for Azure Search / OpenAI
+export AZURE_SEARCH_ENDPOINT=https://<service>.search.windows.net
+export AZURE_OPENAI_ENDPOINT=https://<aoai>.openai.azure.com
+export AZURE_OPENAI_EMBEDDING_DEPLOYMENT=<embedding-deployment>   # placeholder until confirmed
+export COHERE_ENDPOINT=<cohere-endpoint> COHERE_API_KEY=<key>
+export CUBERAG_CLIENT_CONFIG=config/client.example.yaml
+uvicorn cuberag.api:app_factory --factory --port 8081
+```
+
+All settings: [`.env.example`](.env.example). Values written as `<placeholder>` count as unset.
 
 ```bash
-cargo run -p multicube-api
+curl -X POST http://127.0.0.1:8081/api/query -H "content-type: application/json" -d '{
+  "query": "procurement in BOM", "product": "Designcenter", "release": "2612", "top_k": 10,
+  "filters": [{"field": "book_title", "exclude": ["Old Guide"], "index": "kb"}]
+}'
 ```
 
-The server defaults to `127.0.0.1:8081` and loads `config/client.example.yaml`, re-reading it every `MULTICUBERAG_CONFIG_RELOAD_SECONDS` (default 300). The example uses placeholder index names and holds no URLs or credentials. See [client config](docs/CLIENT-CONFIG.md).
-
-PowerShell:
-
-```powershell
-$env:MULTICUBERAG_BIND = "127.0.0.1:8081"
-$env:MULTICUBERAG_CLIENT_CONFIG = "config/client.example.yaml"
-cargo run -p multicube-api
-```
-
-## Query example
-
-```bash
-curl -X POST http://127.0.0.1:8081/api/plan \
-  -H "content-type: application/json" \
-  -d '{"query":"procurement in BOM","product":"Designcenter","release":"2612","top_k":10,
-       "filters":[{"field":"book_title","exclude":["Old Guide"],"index":"kb"}]}'
-```
+`POST /api/plan` returns the routing plan and per-index `$filter` without searching. `GET /ready` returns 503 until Azure Search is configured.
 
 ## Test
 
 ```bash
-cargo fmt --all -- --check
-cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace --all-targets
+ruff check . && ruff format --check . && pytest -q
 ```
 
-See [client config](docs/CLIENT-CONFIG.md) and [example](config/client.example.yaml), [shared Azure AI Search service topology](docs/SHARED-SEARCH-SERVICE.md), and [provider execution/security contract](docs/PROVIDER-EXECUTION.md), and the architecture/implementation documentation for source ownership and retrieval contracts.
+Tests mock Azure and Cohere; no credentials needed.

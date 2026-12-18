@@ -1,5 +1,8 @@
 # Evidence fusion and context selection
 
+> **Superseded (Dec 2026):** this describes the earlier design where independent RAG endpoints owned retrieval and reranking. CubeRAG now queries Azure AI Search indexes directly and Cohere does the final rerank. See the [README](../README.md) and [client config](CLIENT-CONFIG.md).
+
+
 ## Problem this policy addresses
 
 A query can fan out to several independently operated RAG endpoints. Each endpoint returns its own top-ranked chunks after running its existing retrieval pipeline. If five endpoints each return 20 chunks, the orchestrator receives up to 100 candidates. Taking a single global Top-K immediately can let one endpoint dominate and remove useful evidence from NX, Polarion, Knowledge Base or SXA.

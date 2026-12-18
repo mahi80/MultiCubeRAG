@@ -1,5 +1,8 @@
 # Configurable multi-endpoint retrieval routing
 
+> **Superseded (Dec 2026):** this describes the earlier design where independent RAG endpoints owned retrieval and reranking. CubeRAG now queries Azure AI Search indexes directly and Cohere does the final rerank. See the [README](../README.md) and [client config](CLIENT-CONFIG.md).
+
+
 ## Responsibility boundary
 
 MultiCubeRAG orchestrates existing retrieval services. It does not replace or reimplement their internal retrieval pipeline.
