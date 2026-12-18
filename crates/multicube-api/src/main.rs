@@ -11,7 +11,7 @@ async fn main() -> Result<()> {
         .init();
 
     let catalog_path = env::var("MULTICUBERAG_CATALOG_PATH")
-        .unwrap_or_else(|_| "config/siemens-plm.example.yaml".to_string());
+        .unwrap_or_else(|_| "config/catalog.example.yaml".to_string());
     let catalog = Catalog::load(&catalog_path)
         .with_context(|| format!("load catalog at {catalog_path}; set MULTICUBERAG_CATALOG_PATH to a valid catalog"))?;
 
