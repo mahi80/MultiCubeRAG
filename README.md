@@ -45,4 +45,4 @@ cargo fmt --all -- --check
 cargo test --workspace --all-targets
 ```
 
-See [Siemens PLM catalog example](config/catalog.example.yaml) and the architecture/implementation documentation for source ownership and retrieval contracts.
+See [Siemens PLM catalog example](config/catalog.example.yaml), [shared Azure AI Search service topology](docs/SHARED-SEARCH-SERVICE.md), and the architecture/implementation documentation for source ownership and retrieval contracts.
